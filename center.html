@@ -423,8 +423,7 @@ async function afterAuth(u){
  if(!u){CLOUD=false;lg('');return}
  let m=null;try{m=await Cloud.member()}catch(e){}
  if(!m){await Cloud.logout();return lg('이 계정은 등록되어 있지 않습니다. 관리자에게 센터 계정 연결을 요청하세요.')}
- if(m.role==='admin'){lg('관리자 계정입니다. 관리자 페이지로 이동합니다…');location.replace('admin.html');return}
- if(m.role!=='center'||!m.centerId){await Cloud.logout();return lg('센터 계정이 아닙니다.')}
+ if(m.role!=='center'||!m.centerId){await Cloud.logout();return lg('관리자 계정은 관리자 페이지에서 사용하세요.')}
  CID=m.centerId;startCloud()}
 const lg=m=>{$('#lg').style.display='flex';$('#lm').textContent=m||''};
 function doLogin(){const e=$('#le').value.trim(),p=$('#lp').value;if(!e||!p)return lg('이메일과 비밀번호를 입력하세요.');lg('로그인 중…');Cloud.login(e,p).catch(x=>lg(loginErr(x)))}
@@ -435,5 +434,5 @@ function applyTheme(){const r=document.documentElement;if(theme==='auto')r.remov
 function setTheme(t){theme=t;try{localStorage.setItem('emsThemePc',t)}catch(e){}applyTheme()}
 try{$('#u').value=localStorage.getItem('emsPcUser')||''}catch(e){}$('#u').addEventListener('change',persistUser);
 applyTheme();tabTo('dash');drawAll();
-if(!Cloud.init('main'))lg('서버 연결 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');else Cloud.onAuth(afterAuth);
+if(!Cloud.init('pc'))lg('서버 연결 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');else Cloud.onAuth(afterAuth);
 </script></body></html>

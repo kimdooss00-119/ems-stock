@@ -139,8 +139,7 @@ async function afterAuth(u){
  const em=Cloud.email();let m=null;
  try{m=await Cloud.member()}catch(e){}
  if(em===BOOT_ADMIN){try{await Cloud.setMember(em,{role:'admin',org:ORG})}catch(e){}m={role:'admin',org:ORG}}
- if(m&&m.role==='center'){lg('센터 계정입니다. 센터 페이지로 이동합니다…');location.replace('center.html');return}
- if(!m||m.role!=='admin'){await Cloud.logout();lg('이 계정은 등록되어 있지 않습니다. 관리자에게 문의하세요.');return}
+ if(!m||m.role!=='admin'){await Cloud.logout();lg(!m?'이 계정은 등록되어 있지 않습니다. 관리자에게 문의하세요.':'센터 계정입니다. 센터 계정은 센터 PC 페이지나 휴대폰 앱에서 사용하세요.');return}
  startCloud()}
 function doLogin(){const e=$('#le').value.trim(),p=$('#lp').value;if(!e||!p)return lg('이메일과 비밀번호를 입력하세요.');
  lg('로그인 중…');Cloud.login(e,p).catch(x=>lg(loginErr(x)))}
@@ -587,5 +586,5 @@ function render(){applyTheme();csBox();
  $('#v').innerHTML=PG[pg][1]();
 }
 render();
-if(MODE!=='local'){lg('');if(!Cloud.init('main')){lg('서버 연결 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 로컬 모드를 사용하세요.')}else Cloud.onAuth(afterAuth)}
+if(MODE!=='local'){lg('');if(!Cloud.init('admin')){lg('서버 연결 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 로컬 모드를 사용하세요.')}else Cloud.onAuth(afterAuth)}
 </script></body></html>
