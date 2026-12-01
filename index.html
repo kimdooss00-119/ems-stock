@@ -256,12 +256,27 @@ function itemCard(it){
   ${ex.length?'<span class="tag t-er">만료 '+ex.length+'건</span>':''}${sn.length?'<span class="tag t-wn">임박 '+sn.length+'건</span>':''}${pn.length?'<span class="tag t-wn">유효기간 미입력 '+pn.length+'건</span>':''}</div></div><button class="btn s" style="flex:none;min-height:40px;padding:4px 10px;font-size:18px;line-height:1" aria-label="즐겨찾기" onclick="event.preventDefault();event.stopPropagation();fav('${it.id}')">${(S.fav||{})[it.id]?'★':'☆'}</button></div></summary>
   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn s" onclick="goIn('${it.id}')">+ 입고</button><button class="btn s" ${t>0?'':'disabled'} onclick="goOut('${it.id}')">− 출고</button></div>
   ${evHtml(it.id)}</details>`}
-const chipList=()=>{const cats=[...new Set(S.items.map(i=>i.cat).filter(Boolean))],nf=S.items.filter(i=>(S.fav||{})[i.id]).length,np=S.items.filter(hasPN).length,ne=S.items.filter(i=>hasSt(i,'__exp')).length,ns=S.items.filter(i=>hasSt(i,'__soon')).length;
- return [['','전체 '+S.items.length],['__fav','★ 즐겨찾기 '+nf]].concat(cats.map(c=>[c,c+' '+S.items.filter(i=>i.cat===c).length]),np?[['__pn','유효기간 미입력 '+np]]:[],ne?[['__exp','만료 '+ne]]:[],ns?[['__soon','임박 '+ns]]:[])};
-function chipsHtml(){return chipList().map((c,k)=>`<button class="btn s" style="flex:none;min-height:36px;padding:4px 12px${sc===c[0]?';border-color:var(--ac);color:var(--ac);font-weight:700':''}" onclick="setSc(${k})">${esc(c[1])}</button>`).join('')}
+let pf='';
+const pBatchOf=(l,AB)=>l.batch||AB.get(l.allocId)||'';
+function pScope(){
+ const AB=new Map((S.allocs||[]).map(a=>[a.id,a.batch])),B=S.batches||[];
+ const used=new Set((S.allocs||[]).filter(a=>a.qty>0).map(a=>a.batch).concat(S.lots.map(l=>pBatchOf(l,AB))));
+ const files=[],seen={};B.forEach(b=>{if(!used.has(b.id))return;const k=b.up||('l:'+(b.file||b.label));if(!seen[k]){seen[k]={key:k,name:b.file||b.label||'파일',ids:[]};files.push(seen[k])}seen[k].ids.push(b.id)});
+ const cn={},ix={};files.forEach(f=>cn[f.name]=(cn[f.name]||0)+1);files.forEach(f=>{if(cn[f.name]>1){ix[f.name]=(ix[f.name]||0)+1;f.name+=' ('+ix[f.name]+')'}});
+ const f=files.find(x=>x.key===pf);if(pf&&!f)pf='';
+ const sh=[],sn={};B.forEach(b=>{if(!used.has(b.id)||(f&&!f.ids.includes(b.id)))return;const n=b.sheet||b.label||'시트';if(!sn[n]){sn[n]={name:n,ids:new Set()};sh.push(sn[n])}sn[n].ids.add(b.id)});
+ return {AB,files,f,sh,sn}}
+const pHas=(it,ids,AB)=>(S.allocs||[]).some(a=>a.itemId===it.id&&a.qty>0&&ids.has(a.batch))||S.lots.some(l=>l.itemId===it.id&&l.qty>0&&ids.has(pBatchOf(l,AB)));
+const chipList=()=>{const P=pScope(),base=P.f?S.items.filter(i=>pHas(i,new Set(P.f.ids),P.AB)):S.items,nf=base.filter(i=>(S.fav||{})[i.id]).length,np=base.filter(hasPN).length,ne=base.filter(i=>hasSt(i,'__exp')).length,ns=base.filter(i=>hasSt(i,'__soon')).length;
+ const cats=P.sh.length?P.sh.map(x=>['sh:'+x.name,x.name+' '+base.filter(i=>pHas(i,x.ids,P.AB)).length]):[...new Set(S.items.map(i=>i.cat).filter(Boolean))].map(c=>[c,c+' '+S.items.filter(i=>i.cat===c).length]);
+ const fc=P.files.length>1?P.files.map(f=>['f:'+f.key,'📄 '+f.name]):[];
+ return fc.concat([['','전체 '+base.length],['__fav','★ 즐겨찾기 '+nf]],cats,np?[['__pn','유효기간 미입력 '+np]]:[],ne?[['__exp','만료 '+ne]]:[],ns?[['__soon','임박 '+ns]]:[])};
+function chipsHtml(){return chipList().map((c,k)=>`<button class="btn s" style="flex:none;min-height:36px;padding:4px 12px${(c[0].startsWith('f:')?pf===c[0].slice(2):sc===c[0])?';border-color:var(--ac);color:var(--ac);font-weight:700':''}" onclick="setSc(${k})">${esc(c[1])}</button>`).join('')}
 function visItems(){
- let L=S.items.filter(i=>matchQ(i,sq));
- if(sc==='__fav')L=L.filter(i=>(S.fav||{})[i.id]);else if(sc==='__pn')L=L.filter(hasPN);else if(sc==='__exp'||sc==='__soon')L=L.filter(i=>hasSt(i,sc));else if(sc)L=L.filter(i=>i.cat===sc);
+ const P=pScope();let L=S.items.filter(i=>matchQ(i,sq));
+ if(P.f)L=L.filter(i=>pHas(i,new Set(P.f.ids),P.AB));
+ if(sc.startsWith('sh:')){const x=P.sn[sc.slice(3)];if(x)L=L.filter(i=>pHas(i,x.ids,P.AB))}
+ if(sc==='__fav')L=L.filter(i=>(S.fav||{})[i.id]);else if(sc==='__pn')L=L.filter(hasPN);else if(sc==='__exp'||sc==='__soon')L=L.filter(i=>hasSt(i,sc));else if(sc&&!sc.startsWith('sh:'))L=L.filter(i=>i.cat===sc);
  const f=i=>(S.fav||{})[i.id]?0:1;return L.map((x,k)=>[x,k]).sort((a,b)=>f(a[0])-f(b[0])||a[1]-b[1]).map(x=>x[0])}
 function listHtml(){
  const L=visItems();
@@ -270,7 +285,7 @@ function listHtml(){
  const fv=L.filter(i=>(S.fav||{})[i.id]).length;
  return `<div class="mu" style="margin:4px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${sq?'<span>‘'+esc(sq)+'’ 검색 결과 '+L.length+'개</span><button class="btn s" style="min-height:28px;padding:2px 10px" onclick="sq=sb=\'\';render()">전체 보기</button>':'<span>'+L.length+'개 품목'+(fv&&!sc?' · ★ 즐겨찾기가 맨 위에 있습니다':'')+'</span>'}</div>`+L.map(itemCard).join('')}
 function drawList(){const e=$('#sl');if(e)e.innerHTML=listHtml();const c=$('#chips');if(c)c.innerHTML=chipsHtml()}
-function setSc(k){sc=chipList()[k][0];render()}
+function setSc(k){const key=chipList()[k][0];if(key.startsWith('f:')){const f=key.slice(2);pf=pf===f?'':f;sc=''}else sc=key;render()}
 function fav(id){S.fav=S.fav||{};if(S.fav[id])delete S.fav[id];else S.fav[id]=1;persist();drawList()}
 function stock(){
  if(eo)return editOutView();
@@ -656,11 +671,12 @@ function rebuild(){
 function startCloud(){
  CLOUD=true;
  if(S.cid!==CID){try{if((S.lots||[]).length||(S.logs||[]).length)localStorage.setItem(K+'_backup_'+Date.now(),JSON.stringify(S))}catch(e){}
-  S={items:[],lots:[],logs:[],allocs:[],user:S.user||'',lastSync:'',codes:S.codes||{},fav:S.fav||{},sh:S.sh||[],cid:CID}}
+  S={items:[],lots:[],logs:[],allocs:[],batches:[],user:S.user||'',lastSync:'',codes:S.codes||{},fav:S.fav||{},sh:S.sh||[],cid:CID}}
  S.allocs=S.allocs||[];
  const eqC=c=>c.where('centerId','==',CID);
  Cloud.watch('items',{map:IT_MAP,cb:a=>{RI=a;rebuild()}});
  Cloud.watch('allocs',{q:eqC,cb:a=>{S.allocs=a;rebuild()}});
+ Cloud.watch('batches',{cb:a=>{S.batches=a;sched()}});
  Cloud.watch('lots',{q:eqC,norm:x=>{x.inDate=x.date||x.inDate||'';if(x.rec==null)x.rec=x.qty;return x},map:o=>Object.assign({},o,{date:o.inDate,centerId:CID}),cb:a=>{S.lots=a;rebuild()}});
  Cloud.watch('logs',{q:eqC,map:o=>Object.assign({},o,{centerId:CID}),cb:a=>{S.logs=a;persist();sched()}});
  Cloud.watchDoc('centers',CID,d=>{CNAME=d?d.name:'';sched()});
