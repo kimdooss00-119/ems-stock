@@ -49,6 +49,10 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.ctl input[type=search]{flex:1;min-width:160px}
 .scr{max-height:calc(100vh - 330px);min-height:360px;overflow:auto}
 #md .box.wide{width:min(860px,100%)}
+.tabs .btn.s{font-size:17px;font-weight:700;min-height:48px;padding:8px 26px;border-radius:8px}
+.tabs .btn.on,#sb .btn.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+#sb .btn.s{font-size:15px;min-height:40px;padding:6px 16px}#sb .mu{font-size:14px;font-weight:700;color:var(--tx);width:44px!important}
+.lgt td.sp{min-width:70px;color:var(--mu)}.lgt textarea.nt{width:100%;min-height:34px;resize:vertical;font:inherit;font-size:13px;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:5px 7px;margin-bottom:4px}
 .lgt{font-size:13px}.lgt th,.lgt td{border:1px solid var(--ln);vertical-align:top;padding:6px 8px}.lgt th{text-align:center;background:var(--bg);z-index:1}
 .lgt td.nm{min-width:120px}.lgt td.nm a{color:var(--tx);font-weight:700;text-decoration:none}.lgt td.nm a:hover{text-decoration:underline}
 .ln{cursor:pointer;white-space:nowrap;line-height:1.55}.ln:hover{text-decoration:underline}.ln.exp{color:var(--er);font-weight:700}.ln.soon{color:var(--wn);font-weight:700}.ln.pn{color:var(--wn)}
@@ -209,10 +213,10 @@ function drawTb(){
  $('#cnt').textContent=L.length+'개 품목';
  if(!IV.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
  if(!L.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">조건에 맞는 품목이 없습니다.</div>';return}
- $('#tb').innerHTML=`<table><tr><th>품목</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
+ $('#tb').innerHTML=`<table><tr><th>품목</th><th>규격</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
   const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0),t=ls.reduce((s,l)=>s+l.qty,0),ex=ls.filter(l=>stOf(l)==='exp').length,sn=ls.filter(l=>stOf(l)==='soon').length,pn=ls.filter(l=>stOf(l)==='pn').length,o=open.has(it.id);
   const lo=S.logs.filter(g=>g.itemId===it.id&&g.type==='out'&&!g.voided).sort((x,y)=>dateOf(x)<dateOf(y)?1:-1)[0];
-  return `<tr class="it ${it.id===hl?'hl':''}" id="it_${it.id}" onclick="tgl('${it.id}')"><td>${o?'▾':'▸'} <b>${dn(it)}</b></td><td>${esc(it.cat||'-')}</td><td class="r"><b>${t}</b> ${esc(it.unit||'')}</td><td>${ex?'<span class="tag t-er">만료 '+ex+'</span>':''}${sn?'<span class="tag t-wn">임박 '+sn+'</span>':''}${pn?'<span class="tag t-wn">미입력 '+pn+'</span>':''}${!ex&&!sn&&!pn?'<span class="mu">정상</span>':''}</td><td class="mu">${lo?dateOf(lo)+' ('+esc(lo.user)+')':'-'}</td></tr>${o?`<tr class="sub"><td colspan="5">${subHtml(it)}</td></tr>`:''}`}).join('')}</table>`}
+  return `<tr class="it ${it.id===hl?'hl':''}" id="it_${it.id}" onclick="tgl('${it.id}')"><td>${o?'▾':'▸'} <b>${esc(it.name)}</b></td><td class="mu">${esc(it.spec||'')}</td><td>${esc(it.cat||'-')}</td><td class="r"><b>${t}</b> ${esc(it.unit||'')}</td><td>${ex?'<span class="tag t-er">만료 '+ex+'</span>':''}${sn?'<span class="tag t-wn">임박 '+sn+'</span>':''}${pn?'<span class="tag t-wn">미입력 '+pn+'</span>':''}${!ex&&!sn&&!pn?'<span class="mu">정상</span>':''}</td><td class="mu">${lo?dateOf(lo)+' ('+esc(lo.user)+')':'-'}</td></tr>${o?`<tr class="sub"><td colspan="6">${subHtml(it)}</td></tr>`:''}`}).join('')}</table>`}
 function tgl(id){open.has(id)?open.delete(id):open.add(id);drawTb()}
 function subHtml(it){
  const ls=lotsOf(it.id),ev=S.logs.filter(g=>g.itemId===it.id).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,12);
@@ -341,40 +345,42 @@ function ledgerRows(){return IV.filter(it=>matchQ(it,lq)&&(!lst||itSt(it).has(ls
 function drawLedger(){
  const t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
  $('#lh').innerHTML=`<h2 style="font-size:17px;margin:0 0 8px">${esc(CNAME||'센터')} 구급 관리대장 <span class="tag t-ok" style="font-size:12px">${esc(scopeLabel())}</span> <span class="mu">조사일: ${yy}</span></h2>`;
- const P=ledgerPlaces().filter(p=>!veh||isVeh(p)),I=ledgerRows(),sub=true,nc=1+P.length*2+(veh?0:3);
+ const P=ledgerPlaces().filter(p=>!veh||isVeh(p)),I=ledgerRows(),sub=true,nc=2+P.length*2+(veh?0:3);
  const cats=new Set(I.map(i=>i.cat||''));let last=null;
- let h=`<table class="lgt"><thead><tr><th>품명</th>${P.map(p=>`<th colspan="2">${esc(p)}</th>`).join('')}${veh?'':'<th>합계</th><th>시스템</th><th>비고</th>'}</tr></thead><tbody>`;
+ let h=`<table class="lgt"><thead><tr><th>품명</th><th>규격</th>${P.map(p=>`<th colspan="2">${esc(p)}</th>`).join('')}${veh?'':'<th>합계</th><th>시스템</th><th>비고</th>'}</tr></thead><tbody>`;
  if(!I.length)h+=`<tr><td colspan="${nc}" class="mu" style="padding:16px;text-align:center">${IV.length?'조건에 맞는 품목이 없습니다.':'이 파일·시트에 수량이 있는 품목이 없습니다.'}</td></tr>`;
  let gt=0;
  I.forEach(it=>{
   if(cats.size>1&&(it.cat||'')!==last){last=it.cat||'';h+=`<tr class="gh"><td colspan="${nc}">${esc(last||'분류 없음')}</td></tr>`}
   const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),tot=ls.reduce((s,l)=>s+l.qty,0),m=metaOf(it.id);gt+=tot;
-  h+=`<tr><td class="nm"><a href="javascript:void 0" onclick="mItem('${it.id}')">${dn(it)}</a></td>`;
+  h+=`<tr><td class="nm"><a href="javascript:void 0" onclick="mItem('${it.id}')" title="누르면 재고 관리 창">${esc(it.name)}</a></td><td class="sp">${esc(it.spec||'')}</td>`;
   P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);h+=`<td>${pl.map(l=>`<div class="ln ${stOf(l)}" onclick="mLot('${l.id}')" title="누르면 수정·이동·출고">${fmtE(l.exp)}(${l.qty})</div>`).join('')}</td><td class="r">${pl.length?pl.reduce((s,l)=>s+l.qty,0):''}</td>`});
   if(!veh){
    h+=`<td class="r"><b>${tot}</b></td>`;
    const df=m.sys===''||m.sys==null?null:tot-Number(m.sys);h+=`<td class="r"><input class="sys" type="number" min="0" value="${m.sys==null?'':m.sys}" onchange="setSys('${it.id}',this.value)" aria-label="시스템 수량">${df?`<div><span class="tag t-wn">차이 ${df>0?'+':''}${df}</span></div>`:''}</td>`;
    const ev=recentEv(it.id,4),all=evOf(it.id).length;
-   h+=`<td class="bn">${m.note?`<div style="color:var(--tx)">${esc(m.note)}</div>`:''}${ev.map(g=>`<div>${esc(evText(g))}</div>`).join('')}${all>4?`<a href="javascript:void 0" onclick="mItem('${it.id}')">기록 ${all}건 전체 ▸</a>`:''}</td>`}
+   h+=`<td class="bn"><textarea class="nt" rows="1" placeholder="비고 입력 (바로 쓰고 다른 곳을 누르면 저장)" onchange="setNote('${it.id}',this.value)" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${esc(m.note||'')}</textarea>${ev.map(g=>`<div>${esc(evText(g))}</div>`).join('')}${all>4?`<a href="javascript:void 0" onclick="mItem('${it.id}')">기록 ${all}건 전체 ▸</a>`:''}</td>`}
   h+='</tr>'});
- if(I.length&&!veh)h+=`<tr style="font-weight:700"><td>합계</td>${P.map(()=>'<td></td><td></td>').join('')}<td class="r">${gt}</td><td></td><td></td></tr>`;
+ if(I.length&&!veh)h+=`<tr style="font-weight:700"><td>합계</td><td></td>${P.map(()=>'<td></td><td></td>').join('')}<td class="r">${gt}</td><td></td><td></td></tr>`;
  $('#lt').innerHTML=h+'</tbody></table>';
+ $('#lt').querySelectorAll('textarea.nt').forEach(t=>{t.style.height='auto';t.style.height=Math.max(34,t.scrollHeight)+'px'});
  $('#lv').className='btn s'+(veh?' on':'')}
 function drawLt(){drawLedger()}
+function setNote(id,v){setMeta(id,{note:v.trim()})}
 function setSys(id,v){setMeta(id,{sys:v===''?'':Math.max(0,parseInt(v,10)||0)});setTimeout(drawLedger,0)}
 function ledgerExport(){
  if(typeof XLSX==='undefined')return alert('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
  const P=ledgerPlaces(),I=ledgerRows(),t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
- const head=['품명'];P.forEach(p=>{head.push(p);head.push('수량')});head.push('총 수량');head.push('시스템');head.push('비고');
+ const head=['품명','규격'];P.forEach(p=>{head.push(p);head.push('수량')});head.push('총 수량');head.push('시스템');head.push('비고');
  const rows=[[(CNAME||'센터')+' 구급 관리대장 ('+scopeLabel()+')'],['조사일: '+yy],head];let last=null;const cats=new Set(I.map(i=>i.cat||''));
  I.forEach(it=>{
   if(cats.size>1&&(it.cat||'')!==last){last=it.cat||'';rows.push([last||'분류 없음'])}
-  const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),m=metaOf(it.id),r=[(it.name+(it.spec?' '+it.spec:''))];
+  const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),m=metaOf(it.id),r=[it.name,it.spec||''];
   P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);r.push(pl.map(l=>fmtE(l.exp)+'('+l.qty+')').join('\n'));r.push(pl.length?pl.reduce((s,l)=>s+l.qty,0):'')});
   r.push(ls.reduce((s,l)=>s+l.qty,0));r.push(m.sys===''||m.sys==null?'':Number(m.sys));
   r.push((m.note?m.note+'\n':'')+recentEv(it.id,8).map(evText).join('\n'));rows.push(r)});
  const ws=XLSX.utils.aoa_to_sheet(rows),wb=XLSX.utils.book_new();
- ws['!cols']=head.map((h,i)=>({wch:i===0?18:h==='비고'?60:14}));
+ ws['!cols']=head.map((h,i)=>({wch:i===0?18:h==='비고'?60:i===1?12:14}));
  XLSX.utils.book_append_sheet(wb,ws,'관리대장');XLSX.writeFile(wb,(CNAME||'센터')+'_관리대장_'+scopeLabel().replace(/[\\/:*?"<>|]/g,'')+'_'+ymd(t)+'.xlsx')}
 /* 품목 관리 창 */
 function mItem(id){
@@ -438,7 +444,7 @@ function saveOutLot(id){
  save();mClose();drawAll()}
 
 /* ---------- 클라우드 연결 (휴대폰 앱과 같은 데이터) ---------- */
-const sched=()=>{clearTimeout(rtm);rtm=setTimeout(()=>{if(md)return;drawAll();csBox()},150)};
+const sched=()=>{clearTimeout(rtm);rtm=setTimeout(()=>{if(md)return;const a=document.activeElement;if(a&&a.matches&&a.matches('#lt input,#lt textarea'))return;drawAll();csBox()},150)};
 function rebuild(){
  const mine=new Set(S.allocs.map(a=>a.itemId).concat(S.lots.map(l=>l.itemId)));
  S.items=RI.filter(i=>mine.has(i.id)||i.createdBy===CID).map(r=>Object.assign({},r,{unit:r.unit||'개'}));sched()}
