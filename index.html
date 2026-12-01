@@ -26,7 +26,7 @@ label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin:14px 0}
 .sum div{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:10px}
 .sum b{display:block;font-size:22px;line-height:1.2}.sum span{font-size:12px;color:var(--mu)}
-.sum .bad b{color:var(--er)}.sum .warn b{color:var(--wn)}
+.sum .tp{cursor:pointer}.sum .tp:active{opacity:.6}.sum .bad b{color:var(--er)}.sum .warn b{color:var(--wn)}
 .card{background:var(--sf);border:1px solid var(--ln);border-radius:6px;margin:8px 0;padding:10px 12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:10px;margin-left:4px}
@@ -219,6 +219,14 @@ const cho=s=>[...String(s||'')].map(c=>{const n=c.charCodeAt(0)-44032;return n>=
 const nrm=s=>String(s||'').replace(/\s+/g,'').toLowerCase();
 function matchQ(it,q){const k=nrm(q);if(!k)return true;const t=nrm(it.name+it.spec);return t.includes(k)||(/[ㄱ-ㅎ]/.test(k)&&cho(t).includes(cho(k)))}
 const hasPN=it=>S.lots.some(l=>l.itemId===it.id&&l.qty>0&&!l.exp);
+const hasSt=(it,k)=>S.lots.some(l=>l.itemId===it.id&&l.qty>0&&l.exp&&(k==='__exp'?dleft(l.exp)<0:dleft(l.exp)>=0&&dleft(l.exp)<=WARN));
+function jump(k){
+ sq=sb='';sc=k;
+ const L=S.items.filter(k==='__pn'?hasPN:i=>hasSt(i,k));
+ L.sort((a,b)=>{const m=i=>Math.min(...S.lots.filter(l=>l.itemId===i.id&&l.qty>0&&l.exp).map(l=>Math.abs(dleft(l.exp))),1e9);return m(a)-m(b)});
+ openSet=new Set(L.length?[L[0].id]:[]);render();
+ if(L.length)setTimeout(()=>{const e=document.querySelector('#sl details[open]');if(e&&e.scrollIntoView)e.scrollIntoView({block:'center',behavior:'smooth'})},50);
+ else msg('해당하는 품목이 없습니다.')}
 function tg(id,o){if(o)openSet.add(id);else openSet.delete(id)}
 const EV={in:'입고',out:'출고',fix:'수정'};
 function evHtml(id){
@@ -248,12 +256,12 @@ function itemCard(it){
   ${ex.length?'<span class="tag t-er">만료 '+ex.length+'건</span>':''}${sn.length?'<span class="tag t-wn">임박 '+sn.length+'건</span>':''}${pn.length?'<span class="tag t-wn">유효기간 미입력 '+pn.length+'건</span>':''}</div></div><button class="btn s" style="flex:none;min-height:40px;padding:4px 10px;font-size:18px;line-height:1" aria-label="즐겨찾기" onclick="event.preventDefault();event.stopPropagation();fav('${it.id}')">${(S.fav||{})[it.id]?'★':'☆'}</button></div></summary>
   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn s" onclick="goIn('${it.id}')">+ 입고</button><button class="btn s" ${t>0?'':'disabled'} onclick="goOut('${it.id}')">− 출고</button></div>
   ${evHtml(it.id)}</details>`}
-const chipList=()=>{const cats=[...new Set(S.items.map(i=>i.cat).filter(Boolean))],nf=S.items.filter(i=>(S.fav||{})[i.id]).length,np=S.items.filter(hasPN).length;
- return [['','전체 '+S.items.length],['__fav','★ 즐겨찾기 '+nf]].concat(cats.map(c=>[c,c+' '+S.items.filter(i=>i.cat===c).length]),np?[['__pn','유효기간 미입력 '+np]]:[])};
+const chipList=()=>{const cats=[...new Set(S.items.map(i=>i.cat).filter(Boolean))],nf=S.items.filter(i=>(S.fav||{})[i.id]).length,np=S.items.filter(hasPN).length,ne=S.items.filter(i=>hasSt(i,'__exp')).length,ns=S.items.filter(i=>hasSt(i,'__soon')).length;
+ return [['','전체 '+S.items.length],['__fav','★ 즐겨찾기 '+nf]].concat(cats.map(c=>[c,c+' '+S.items.filter(i=>i.cat===c).length]),np?[['__pn','유효기간 미입력 '+np]]:[],ne?[['__exp','만료 '+ne]]:[],ns?[['__soon','임박 '+ns]]:[])};
 function chipsHtml(){return chipList().map((c,k)=>`<button class="btn s" style="flex:none;min-height:36px;padding:4px 12px${sc===c[0]?';border-color:var(--ac);color:var(--ac);font-weight:700':''}" onclick="setSc(${k})">${esc(c[1])}</button>`).join('')}
 function visItems(){
  let L=S.items.filter(i=>matchQ(i,sq));
- if(sc==='__fav')L=L.filter(i=>(S.fav||{})[i.id]);else if(sc==='__pn')L=L.filter(hasPN);else if(sc)L=L.filter(i=>i.cat===sc);
+ if(sc==='__fav')L=L.filter(i=>(S.fav||{})[i.id]);else if(sc==='__pn')L=L.filter(hasPN);else if(sc==='__exp'||sc==='__soon')L=L.filter(i=>hasSt(i,sc));else if(sc)L=L.filter(i=>i.cat===sc);
  const f=i=>(S.fav||{})[i.id]?0:1;return L.map((x,k)=>[x,k]).sort((a,b)=>f(a[0])-f(b[0])||a[1]-b[1]).map(x=>x[0])}
 function listHtml(){
  const L=visItems();
@@ -270,7 +278,7 @@ function stock(){
  let tq=0,soon=0,exp=0,PN=0;
  S.items.forEach(it=>{const ls=lotsOf(it.id);tq+=ls.reduce((s,l)=>s+l.qty,0);exp+=ls.filter(l=>dleft(l.exp)<0).length;soon+=ls.filter(l=>dleft(l.exp)>=0&&dleft(l.exp)<=WARN).length;PN+=ls.filter(l=>!l.exp).length});
  const AT=(S.allocs||[]).reduce((s,a)=>s+a.qty,0);
- return `<div class="sum">${PN?`<div class="warn"><b>${PN}</b><span>유효기간 입력 필요</span></div>`:''}<div><b>${S.items.length}</b><span>관리 품목</span></div>${AT?`<div><b>${AT}</b><span>배정 수량 합계</span></div>`:''}<div><b>${tq}</b><span>총 재고 수량</span></div><div class="${soon?'warn':''}"><b>${soon}</b><span>${WARN}일 내 임박</span></div><div class="${exp?'bad':''}"><b>${exp}</b><span>만료 (폐기 대상)</span></div></div>
+ return `<div class="sum">${PN?`<div class="warn tp" onclick="jump('__pn')"><b>${PN}</b><span>유효기간 입력 필요</span></div>`:''}<div><b>${S.items.length}</b><span>관리 품목</span></div>${AT?`<div><b>${AT}</b><span>배정 수량 합계</span></div>`:''}<div><b>${tq}</b><span>총 재고 수량</span></div><div class="tp ${soon?'warn':''}" onclick="jump('__soon')"><b>${soon}</b><span>${WARN}일 내 임박</span></div><div class="tp ${exp?'bad':''}" onclick="jump('__exp')"><b>${exp}</b><span>만료 (폐기 대상)</span></div></div>
  <div id="ctl" style="position:sticky;top:calc(var(--hh,56px) + env(safe-area-inset-top,0px));background:var(--bg);padding:8px 0;z-index:4"><div style="position:relative"><input id="sq" type="search" enterkeyhint="search" placeholder="품목 검색 (예: 거즈, 장갑, ㄱㅈ)" autocomplete="off" value="${esc(sb)}" oninput="onSq(this.value)" onfocus="sqFocus()" onblur="sqBlur()" onkeydown="if(event.key==='Enter'){event.preventDefault();sqEnter()}" style="width:100%;padding-right:42px"><button id="sqx" class="btn s" onpointerdown="event.preventDefault()" onclick="sqClear()" aria-label="검색어 지우기" style="position:absolute;right:3px;top:3px;min-height:30px;width:34px;padding:0;border:0;font-size:16px;display:${sb?'block':'none'}">✕</button><div id="sh" onpointerdown="event.preventDefault()" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--sf);border:1px solid var(--ln);border-radius:8px;z-index:7;padding:10px;box-shadow:0 6px 18px rgba(0,0,0,.25)"></div></div><div id="chips" style="display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px">${chipsHtml()}</div></div>
  <div id="sl">${listHtml()}</div>
  <p class="mu">같은 품목도 입고일·유효기간이 다르면 따로 관리하며, 출고할 때 어느 입고분에서 뺄지 직접 선택합니다. ☆를 누르면 즐겨찾기로 맨 위에 모입니다. (즐겨찾기는 이 휴대폰에만 저장됩니다)</p>
