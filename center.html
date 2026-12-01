@@ -66,7 +66,8 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 <header><h1>🚑 <span id="cn">센터</span> 재고 현황</h1><span id="cs" class="mu"></span><span class="sp"></span>
 <label style="margin:0;display:flex;gap:6px;align-items:center">담당자 <input id="u" placeholder="이름 (수정·삭제 시 기록)" style="width:150px"></label><span id="th"></span><button class="btn s" onclick="doLogout()">로그아웃</button></header>
 <div class="kpi" id="kpi"></div>
-<div class="tabs"><button class="btn s" id="tb_dash" onclick="setTab('dash')">현황</button><button class="btn s" id="tb_med" onclick="setTab('med')">의약품 관리대장</button><button class="btn s" id="tb_sup" onclick="setTab('sup')">소모품 관리대장</button><button class="btn s" id="tb_hist" onclick="setTab('hist')">입출고 이력</button></div>
+<div class="tabs"><button class="btn s" id="tb_dash" onclick="setTab('dash')">현황</button><button class="btn s" id="tb_led" onclick="setTab('led')">관리대장</button><button class="btn s" id="tb_hist" onclick="setTab('hist')">입출고 이력</button></div>
+<div id="sb"></div>
 <div id="vd" class="grid">
  <div class="card"><div id="cal"></div><div id="cday"></div></div>
  <div class="card"><h2>품목별 재고 <span class="mu" id="cnt"></span></h2>
@@ -97,7 +98,7 @@ const p2=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const now=()=>{const d=new Date();return ymd(d)+' '+p2(d.getHours())+':'+p2(d.getMinutes())};
 const dleft=e=>!e?99999:Math.round((new Date(e+'T00:00:00')-new Date(ymd(new Date())+'T00:00:00'))/864e5);
-let S={items:[],lots:[],logs:[],allocs:[],meta:[]},CLOUD=false,CID='',CNAME='',RI=[],rtm=0;
+let S={items:[],lots:[],logs:[],allocs:[],meta:[],batches:[]},CLOUD=false,CID='',CNAME='',RI=[],rtm=0;
 const dn=i=>esc(i.name)+(i.spec?' '+esc(i.spec):'');
 const FB_CFG={apiKey:"AIzaSyBnusgNeBvlhoZQquf4Sr08E5vqV_G8NV8",authDomain:"ems-stock-277e5.firebaseapp.com",projectId:"ems-stock-277e5",storageBucket:"ems-stock-277e5.firebasestorage.app",messagingSenderId:"1026035896295",appId:"1:1026035896295:web:cfc924b78b2dd1a3ea7742"};
 const ORG='main',BOOT_ADMIN='admin@test.com';
@@ -160,21 +161,21 @@ function user(){const u=$('#u').value.trim();if(!u){alert('상단의 담당자 �
 /* ---------- 상태 ---------- */
 let tab='dash',sq='',sc='',st='',sd='',cm=ymd(new Date()).slice(0,7),open=new Set(),hq='',ht='',hv=false,hl='',md=null;
 const stOf=l=>!l.exp?'pn':dleft(l.exp)<0?'exp':dleft(l.exp)<=WARN?'soon':'ok';
-const itSt=it=>{const s=new Set(S.lots.filter(l=>l.itemId===it.id&&l.qty>0).map(stOf));return s};
-function stats(){const r={items:S.items.length,qty:0,exp:0,soon:0,pn:0};S.lots.forEach(l=>{if(l.qty<=0)return;r.qty+=l.qty;const s=stOf(l);if(s!=='ok')r[s]+=1});return r}
+const itSt=it=>{const s=new Set(LV.filter(l=>l.itemId===it.id&&l.qty>0).map(stOf));return s};
+function stats(){const r={items:IV.length,qty:0,exp:0,soon:0,pn:0};LV.forEach(l=>{if(l.qty<=0)return;r.qty+=l.qty;const s=stOf(l);if(s!=='ok')r[s]+=1});return r}
 function drawKpi(){const r=stats(),b=(k,n,t,c)=>`<button class="${c||''} ${st===k&&k?'on':''}" onclick="kpi('${k}')"><b>${n}</b><span>${t}</span></button>`;
  $('#kpi').innerHTML=b('',r.items,'관리 품목')+b('all',r.qty,'총 재고 수량')+b('soon',r.soon,WARN+'일 내 임박 (입고분)',r.soon?'warn':'')+b('exp',r.exp,'만료 (입고분)',r.exp?'bad':'')+b('pn',r.pn,'유효기간 미입력',r.pn?'warn':'')}
 /* 카드 클릭 → 해당 상태 품목으로 이동 */
 function kpi(k){
  if(k==='all'||k===''){st='';$('#ss').value='';sq='';$('#sq').value='';sc='';$('#sc').value='';tabTo('dash');drawAll();return}
  setSt(st===k?'':k);if(!st)return;tabTo('dash');
- const L=S.lots.filter(l=>l.qty>0&&stOf(l)===k).sort((a,b)=>Math.abs(dleft(a.exp))-Math.abs(dleft(b.exp)));
+ const L=LV.filter(l=>l.qty>0&&stOf(l)===k).sort((a,b)=>Math.abs(dleft(a.exp))-Math.abs(dleft(b.exp)));
  if(!L.length)return;const f=L[0];open=new Set([f.itemId]);hl=f.itemId;
  if(f.exp)cm=f.exp.slice(0,7);if(f.exp)sd=f.exp;drawAll();
  const e=document.getElementById('it_'+f.itemId);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}
 function setSt(v){st=v||'';const s=$('#ss');if(s)s.value=st==='all'?'':st;hl='';drawKpi();drawTb()}
-function setTab(t){tabTo(t);if(t==='hist')drawHist();if(t==='med'||t==='sup')drawLedger()}
-function tabTo(t){tab=t;['dash','med','sup','hist'].forEach(k=>{const b=$('#tb_'+k);if(b)b.className='btn s'+(t===k?' on':'')});$('#vd').style.display=t==='dash'?'':'none';$('#vh').style.display=t==='hist'?'':'none';$('#vl').style.display=t==='med'||t==='sup'?'':'none';if(t==='med'||t==='sup')lk=t}
+function setTab(t){tabTo(t);if(t==='hist')drawHist();if(t==='led')drawLedger()}
+function tabTo(t){tab=t;['dash','led','hist'].forEach(k=>{const b=$('#tb_'+k);if(b)b.className='btn s'+(t===k?' on':'')});$('#vd').style.display=t==='dash'?'':'none';$('#vh').style.display=t==='hist'?'':'none';$('#vl').style.display=t==='led'?'':'none';$('#sb').style.display=t==='hist'?'none':''}
 function onSq(v){sq=v;hl='';drawTb()}
 /* ---------- 달력 ---------- */
 function calMove(n){const[y,m]=cm.split('-').map(Number),d=new Date(y,m-1+n,1);cm=d.getFullYear()+'-'+p2(d.getMonth()+1);drawCal()}
@@ -182,7 +183,7 @@ function calToday(){cm=ymd(new Date()).slice(0,7);sd=ymd(new Date());drawCal()}
 function pickDay(d){sd=sd===d?'':d;drawCal()}
 function drawCal(){
  const[y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),last=new Date(y,m,0).getDate(),lead=first.getDay(),td=ymd(new Date());
- const by={};S.lots.forEach(l=>{if(l.qty>0&&l.exp&&l.exp.slice(0,7)===cm)(by[l.exp]=by[l.exp]||[]).push(l)});
+ const by={};LV.forEach(l=>{if(l.qty>0&&l.exp&&l.exp.slice(0,7)===cm)(by[l.exp]=by[l.exp]||[]).push(l)});
  let cells='',nl=0,nq=0;
  ['일','월','화','수','목','금','토'].forEach(w=>cells+=`<div class="h">${w}</div>`);
  for(let i=0;i<lead;i++)cells+='<div class="day o"></div>';
@@ -196,20 +197,20 @@ function drawCal(){
  drawDay()}
 function drawDay(){
  const e=$('#cday');if(!sd){e.innerHTML='';return}
- const L=S.lots.filter(l=>l.qty>0&&l.exp===sd);
+ const L=LV.filter(l=>l.qty>0&&l.exp===sd);
  e.innerHTML=`<h2 style="margin-top:12px">${sd} 유효기간 도래 ${L.length?'':'<span class="mu">없음</span>'}</h2>`+(L.length?`<table><tr><th>품목</th><th class="r">수량</th><th>입고일</th><th>상태</th><th></th></tr>${L.map(l=>`<tr><td>${dn(item(l.itemId))}</td><td class="r">${l.qty}</td><td>${esc(l.inDate||'-')}</td><td>${stTag(l)}</td><td class="r"><button class="btn s" onclick="mLot('${l.id}')">수정</button></td></tr>`).join('')}</table>`:'')}
 const stTag=l=>{const s=stOf(l),d=dleft(l.exp);return s==='pn'?'<span class="tag t-wn">미입력</span>':s==='exp'?'<span class="tag t-er">만료 '+(-d)+'일 경과</span>':s==='soon'?'<span class="tag t-wn">남은일자 '+d+'일</span>':'<span class="mu">남은일자 '+d+'일</span>'};
 /* ---------- 품목 표 ---------- */
 function vis(){
- return S.items.filter(i=>matchQ(i,sq)&&(!sc||i.cat===sc)&&(!st||st==='all'||itSt(i).has(st)));}
-function drawSc(){const cats=[...new Set(S.items.map(i=>i.cat).filter(Boolean))],e=$('#sc');e.innerHTML='<option value="">분류 전체</option>'+cats.map(c=>`<option ${c===sc?'selected':''}>${esc(c)}</option>`).join('')}
+ return IV.filter(i=>matchQ(i,sq)&&(!sc||i.cat===sc)&&(!st||st==='all'||itSt(i).has(st)));}
+function drawSc(){const cats=[...new Set(IV.map(i=>i.cat).filter(Boolean))],e=$('#sc');e.innerHTML='<option value="">분류 전체</option>'+cats.map(c=>`<option ${c===sc?'selected':''}>${esc(c)}</option>`).join('')}
 function drawTb(){
  const L=vis().sort((a,b)=>(a.id===hl?-1:b.id===hl?1:0)||(a.name<b.name?-1:1));
  $('#cnt').textContent=L.length+'개 품목';
- if(!S.items.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
+ if(!IV.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
  if(!L.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">조건에 맞는 품목이 없습니다.</div>';return}
  $('#tb').innerHTML=`<table><tr><th>품목</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
-  const ls=S.lots.filter(l=>l.itemId===it.id&&l.qty>0),t=ls.reduce((s,l)=>s+l.qty,0),ex=ls.filter(l=>stOf(l)==='exp').length,sn=ls.filter(l=>stOf(l)==='soon').length,pn=ls.filter(l=>stOf(l)==='pn').length,o=open.has(it.id);
+  const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0),t=ls.reduce((s,l)=>s+l.qty,0),ex=ls.filter(l=>stOf(l)==='exp').length,sn=ls.filter(l=>stOf(l)==='soon').length,pn=ls.filter(l=>stOf(l)==='pn').length,o=open.has(it.id);
   const lo=S.logs.filter(g=>g.itemId===it.id&&g.type==='out'&&!g.voided).sort((x,y)=>dateOf(x)<dateOf(y)?1:-1)[0];
   return `<tr class="it ${it.id===hl?'hl':''}" id="it_${it.id}" onclick="tgl('${it.id}')"><td>${o?'▾':'▸'} <b>${dn(it)}</b></td><td>${esc(it.cat||'-')}</td><td class="r"><b>${t}</b> ${esc(it.unit||'')}</td><td>${ex?'<span class="tag t-er">만료 '+ex+'</span>':''}${sn?'<span class="tag t-wn">임박 '+sn+'</span>':''}${pn?'<span class="tag t-wn">미입력 '+pn+'</span>':''}${!ex&&!sn&&!pn?'<span class="mu">정상</span>':''}</td><td class="mu">${lo?dateOf(lo)+' ('+esc(lo.user)+')':'-'}</td></tr>${o?`<tr class="sub"><td colspan="5">${subHtml(it)}</td></tr>`:''}`}).join('')}</table>`}
 function tgl(id){open.has(id)?open.delete(id):open.add(id);drawTb()}
@@ -221,7 +222,7 @@ function evTable(ev){return ev.length?`<table><tr><th>일자</th><th>구분</th>
 function drawHist(){
  const L=S.logs.filter(g=>(hv||!g.voided)&&(!ht||g.type===ht)&&(!hq||matchQ(item(g.itemId),hq))).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,300);
  $('#hb').innerHTML=L.length?`<table><tr><th>일자</th><th>품목</th><th>구분</th><th>유효기간</th><th>담당</th><th>사유</th><th class="r">수량</th><th></th></tr>${L.map(g=>`<tr class="${g.voided?'void':''}"><td>${dateOf(g)}</td><td>${dn(item(g.itemId))}</td><td><span class="tag ${g.type==='in'?'t-ok':g.type==='out'?'t-wn':'t-er'}">${EV[g.type]||esc(g.type)}</span>${g.voided?'<span class="tag t-er">삭제됨</span>':''}</td><td>${esc(g.exp||'-')}</td><td>${esc(g.user||'')}</td><td class="mu">${esc(g.note||'')}</td><td class="r"><b>${g.d>0?'+':''}${g.d}</b></td><td class="r" style="white-space:nowrap">${g.voided||g.type==='fix'?'':`${g.type==='out'?`<button class="btn s" onclick="mOut('${g.id}')">수정</button> `:''}<button class="btn s" onclick="fix('${g.id}')">삭제</button>`}</td></tr>`).join('')}</table>`+(S.logs.length>300?'<div class="mu">최근 300건만 표시합니다.</div>':''):'<div class="mu" style="padding:12px">기록이 없습니다.</div>'}
-function drawAll(){drawKpi();drawSc();drawCal();drawTb();if(tab==='hist')drawHist();if(tab==='med'||tab==='sup')drawLedger()}
+function drawAll(){applyScope();drawScope();drawKpi();drawSc();drawCal();drawTb();if(tab==='hist')drawHist();if(tab==='led')drawLedger()}
 /* ---------- 수정 창 ---------- */
 function mOpen(h,w){md=1;$('#mb').className='box'+(w?' wide':'');$('#mb').innerHTML=h;$('#md').style.display='flex'}
 function mClose(){md=null;hub='';$('#md').style.display='none';sched()}
@@ -286,68 +287,100 @@ function fix(id){
   if(lot.qty<=0&&lot.rec<=0)S.lots=S.lots.filter(x=>x!==lot);
  }else lot.qty-=g.d;
  g.voided=true;g.voidBy=u;g.voidTs=now();save();drawAll();if(md&&hub)mItem(hub)}
-/* ---------- 관리대장 (의약품 / 소모품) ---------- */
-const DEF='감염관리실',KN={med:'의약품',sup:'소모품'};
-let lk='med',lq='',lst='',veh=false,hub='';
+/* ---------- 파일·시트 범위 (관리자 앱과 같은 구조를 그대로 공유) ---------- */
+let vf='',vs='',LV=[],IV=[],AB=new Map();
+const batchOf=l=>l.batch||AB.get(l.allocId)||'';
+const shName=b=>b.sheet||b.label||'시트';
+function fileList(){
+ AB=new Map(S.allocs.map(a=>[a.id,a.batch]));
+ const used=new Set(S.allocs.filter(a=>a.qty>0).map(a=>a.batch).concat(S.lots.map(batchOf))),m=[],seen={};
+ S.batches.forEach(b=>{if(!used.has(b.id))return;const k=b.up||('l:'+(b.file||b.label));if(!seen[k]){seen[k]={key:k,name:b.file||b.label||'파일',ids:[],date:b.date};m.push(seen[k])}seen[k].ids.push(b.id)});
+ const cn={},ix={};m.forEach(f=>cn[f.name]=(cn[f.name]||0)+1);m.forEach(f=>{if(cn[f.name]>1){ix[f.name]=(ix[f.name]||0)+1;f.name+=' ('+ix[f.name]+')'}});return m}
+function scopeInfo(){
+ const fl=fileList(),f=fl.find(x=>x.key===vf);if(vf&&!f)vf='';
+ const allB=new Set(S.batches.map(b=>b.id)),fids=f?new Set(f.ids):null;
+ const sh=[],seen={};S.batches.forEach(b=>{if(fids?!fids.has(b.id):!fl.some(x=>x.ids.includes(b.id)))return;const n=shName(b);if(!seen[n]){seen[n]={name:n,ids:[]};sh.push(seen[n])}seen[n].ids.push(b.id)});
+ const hasUn=!f&&S.lots.some(l=>l.qty>0&&!allB.has(batchOf(l)));
+ if(vs&&vs!=='__un'&&!seen[vs])vs='';if(vs==='__un'&&!hasUn)vs='';
+ let ids=fids,un=false;
+ if(vs==='__un'){un=true;ids=null}else if(vs)ids=new Set(seen[vs].ids);
+ return {fl,f,ids,un,sh,hasUn,allB}}
+function applyScope(){
+ const s=scopeInfo(),inL=l=>s.un?!s.allB.has(batchOf(l)):s.ids?s.ids.has(batchOf(l)):true;
+ LV=S.lots.filter(inL);
+ const has=new Set();S.allocs.forEach(a=>{if(a.qty>0&&(s.ids?s.ids.has(a.batch):!s.un))has.add(a.itemId)});LV.forEach(l=>{if(l.qty>0||(l.rec||0)>0)has.add(l.itemId)});
+ IV=S.items.filter(i=>has.has(i.id));return s}
+const scopeLabel=()=>{const f=(fileList().find(x=>x.key===vf)||{}).name;return (f||'전체 파일')+(vs?' · '+(vs==='__un'?'직접 입력':vs):'')};
+function drawScope(){
+ const s=scopeInfo(),el=$('#sb');
+ if(!s.fl.length&&!s.hasUn){el.innerHTML='';return}
+ el.innerHTML=`<div class="card" style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="mu" style="width:34px">파일</span><button class="btn s ${!vf?'on':''}" onclick="setVF(-1)">전체</button>${s.fl.map((x,k)=>`<button class="btn s ${s.f&&s.f.key===x.key?'on':''}" onclick="setVF(${k})" title="${esc(x.date||'')}">${esc(x.name)}</button>`).join('')}</div>
+ ${s.sh.length>1||s.hasUn?`<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="mu" style="width:34px">시트</span><button class="btn s ${!vs?'on':''}" onclick="setVS(-1)">전체</button>${s.sh.map((x,k)=>`<button class="btn s ${vs===x.name?'on':''}" onclick="setVS(${k})">${esc(x.name)}</button>`).join('')}${s.hasUn?`<button class="btn s ${vs==='__un'?'on':''}" onclick="setVS(-2)">직접 입력</button>`:''}</div>`:''}</div>`}
+function setVF(k){const fl=fileList();vf=k<0?'':(fl[k]||{}).key||'';vs='';hl='';sd='';drawAll()}
+function setVS(k){const s=scopeInfo();vs=k===-1?'':k===-2?'__un':(s.sh[k]||{}).name||'';hl='';sd='';drawAll()}
+/* ---------- 관리대장 (선택한 파일·시트의 내용) ---------- */
+const DEF='감염관리실';
+let lq='',lst='',veh=false,hub='';
 const placeOf=l=>l.place||DEF;
 const isVeh=p=>/구급|차량|차$/.test(p);
 const metaOf=id=>S.meta.find(m=>m.itemId===id)||{};
-const kindOf=it=>metaOf(it.id).kind||(/의약|약품|약물/.test(it.cat||'')?'med':'sup');
-function setMeta(itemId,patch){let m=S.meta.find(x=>x.itemId===itemId);if(!m){m={id:CID+'_'+itemId,itemId,centerId:CID,sys:'',kind:'',note:''};S.meta.push(m)}Object.assign(m,patch);Cloud.push('meta',S.meta,{noDelete:true})}
+function setMeta(itemId,patch){let m=S.meta.find(x=>x.itemId===itemId);if(!m){m={id:CID+'_'+itemId,itemId,centerId:CID,sys:'',note:''};S.meta.push(m)}Object.assign(m,patch);Cloud.push('meta',S.meta,{noDelete:true})}
 const fmtE=e=>e?e.slice(2,4)+'.'+(+e.slice(5,7))+'.'+(+e.slice(8,10)):'미입력';
 const mdOf=g=>{const d=dateOf(g);return (+d.slice(5,7))+'.'+(+d.slice(8,10))+'.'};
 function evText(g){const q=Math.abs(g.d);let t;
  if(g.type==='in')t='입고 '+q;else if(g.type==='out'){const P=outParts(g);t=(P.re||'출고')+' '+q+(P.dest?' ('+P.dest+')':'')}else t=(g.note||'수정').replace(/^수정: /,'수정 ');
  return mdOf(g)+' '+t+(g.exp&&g.type!=='fix'?' (exp.'+fmtE(g.exp)+')':'')+(g.user?' - '+g.user:'')}
-const recentEv=(id,n)=>S.logs.filter(g=>g.itemId===id&&!g.voided).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,n).reverse();
-function ledgerPlaces(){const ids=new Set(S.items.filter(i=>kindOf(i)===lk).map(i=>i.id)),s=new Set();
- S.lots.forEach(l=>{if(l.qty>0&&ids.has(l.itemId))s.add(placeOf(l))});if(!s.size)s.add(DEF);
+const scoped=()=>vf||vs;
+function evOf(id){const ids=scoped()?new Set(LV.map(l=>l.id)):null;return S.logs.filter(g=>g.itemId===id&&!g.voided&&(!ids||ids.has(g.lotId)))}
+const recentEv=(id,n)=>evOf(id).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,n).reverse();
+function ledgerPlaces(){const ids=new Set(IV.map(i=>i.id)),s=new Set();
+ LV.forEach(l=>{if(l.qty>0&&ids.has(l.itemId))s.add(placeOf(l))});if(!s.size)s.add(DEF);
  const r=p=>/감염/.test(p)?0:isVeh(p)?1:2;return [...s].sort((x,y)=>r(x)-r(y)||(x<y?-1:1))}
-function ledgerRows(){return S.items.filter(it=>kindOf(it)===lk&&matchQ(it,lq)&&(!lst||itSt(it).has(lst)))
- .sort((a,b)=>((a.cat||'')<(b.cat||'')?-1:(a.cat||'')>(b.cat||'')?1:0)||(a.name<b.name?-1:1))}
+function ledgerRows(){return IV.filter(it=>matchQ(it,lq)&&(!lst||itSt(it).has(lst)))
+ .slice().sort((a,b)=>((a.cat||'')<(b.cat||'')?-1:(a.cat||'')>(b.cat||'')?1:0)||(a.name<b.name?-1:1))}
 function drawLedger(){
  const t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
- $('#lh').innerHTML=`<h2 style="font-size:17px;margin:0 0 8px">${esc(CNAME||'센터')} 구급 ${KN[lk]} 관리대장 <span class="mu">조사일: ${yy}</span></h2>`;
- const P=ledgerPlaces().filter(p=>!veh||isVeh(p)),I=ledgerRows(),sup=lk==='sup',med=lk==='med';
- const nc=1+P.length*(sup?2:1)+(veh?0:1+(med?1:0)+1);
+ $('#lh').innerHTML=`<h2 style="font-size:17px;margin:0 0 8px">${esc(CNAME||'센터')} 구급 관리대장 <span class="tag t-ok" style="font-size:12px">${esc(scopeLabel())}</span> <span class="mu">조사일: ${yy}</span></h2>`;
+ const P=ledgerPlaces().filter(p=>!veh||isVeh(p)),I=ledgerRows(),sub=true,nc=1+P.length*2+(veh?0:3);
  const cats=new Set(I.map(i=>i.cat||''));let last=null;
- let h=`<table class="lgt"><thead><tr><th>${sup?'소모품명':'품명'}</th>${P.map(p=>`<th ${sup?'colspan="2"':''}>${esc(p)}</th>`).join('')}${veh?'':'<th>합계</th>'+(med?'<th>시스템</th>':'')+'<th>비고</th>'}</tr></thead><tbody>`;
- if(!I.length)h+=`<tr><td colspan="${nc}" class="mu" style="padding:16px;text-align:center">${S.items.length?'조건에 맞는 품목이 없습니다. (다른 대장에 있을 수 있습니다 — 품목 이름을 눌러 분류를 바꿀 수 있습니다)':'등록된 품목이 없습니다.'}</td></tr>`;
+ let h=`<table class="lgt"><thead><tr><th>품명</th>${P.map(p=>`<th colspan="2">${esc(p)}</th>`).join('')}${veh?'':'<th>합계</th><th>시스템</th><th>비고</th>'}</tr></thead><tbody>`;
+ if(!I.length)h+=`<tr><td colspan="${nc}" class="mu" style="padding:16px;text-align:center">${IV.length?'조건에 맞는 품목이 없습니다.':'이 파일·시트에 수량이 있는 품목이 없습니다.'}</td></tr>`;
+ let gt=0;
  I.forEach(it=>{
   if(cats.size>1&&(it.cat||'')!==last){last=it.cat||'';h+=`<tr class="gh"><td colspan="${nc}">${esc(last||'분류 없음')}</td></tr>`}
-  const ls=S.lots.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),tot=ls.reduce((s,l)=>s+l.qty,0),m=metaOf(it.id);
+  const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),tot=ls.reduce((s,l)=>s+l.qty,0),m=metaOf(it.id);gt+=tot;
   h+=`<tr><td class="nm"><a href="javascript:void 0" onclick="mItem('${it.id}')">${dn(it)}</a></td>`;
-  P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);h+=`<td>${pl.map(l=>`<div class="ln ${stOf(l)}" onclick="mLot('${l.id}')" title="누르면 수정·이동·출고">${fmtE(l.exp)}(${l.qty})</div>`).join('')}</td>`+(sup?`<td class="r">${pl.length?pl.reduce((s,l)=>s+l.qty,0):''}</td>`:'')});
+  P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);h+=`<td>${pl.map(l=>`<div class="ln ${stOf(l)}" onclick="mLot('${l.id}')" title="누르면 수정·이동·출고">${fmtE(l.exp)}(${l.qty})</div>`).join('')}</td><td class="r">${pl.length?pl.reduce((s,l)=>s+l.qty,0):''}</td>`});
   if(!veh){
    h+=`<td class="r"><b>${tot}</b></td>`;
-   if(med){const df=m.sys===''||m.sys==null?null:tot-Number(m.sys);h+=`<td class="r"><input class="sys" type="number" min="0" value="${m.sys==null?'':m.sys}" onchange="setSys('${it.id}',this.value)" aria-label="시스템 수량">${df?`<div><span class="tag t-wn">차이 ${df>0?'+':''}${df}</span></div>`:''}</td>`}
-   const ev=recentEv(it.id,4),all=S.logs.filter(g=>g.itemId===it.id&&!g.voided).length;
+   const df=m.sys===''||m.sys==null?null:tot-Number(m.sys);h+=`<td class="r"><input class="sys" type="number" min="0" value="${m.sys==null?'':m.sys}" onchange="setSys('${it.id}',this.value)" aria-label="시스템 수량">${df?`<div><span class="tag t-wn">차이 ${df>0?'+':''}${df}</span></div>`:''}</td>`;
+   const ev=recentEv(it.id,4),all=evOf(it.id).length;
    h+=`<td class="bn">${m.note?`<div style="color:var(--tx)">${esc(m.note)}</div>`:''}${ev.map(g=>`<div>${esc(evText(g))}</div>`).join('')}${all>4?`<a href="javascript:void 0" onclick="mItem('${it.id}')">기록 ${all}건 전체 ▸</a>`:''}</td>`}
   h+='</tr>'});
+ if(I.length&&!veh)h+=`<tr style="font-weight:700"><td>합계</td>${P.map(()=>'<td></td><td></td>').join('')}<td class="r">${gt}</td><td></td><td></td></tr>`;
  $('#lt').innerHTML=h+'</tbody></table>';
  $('#lv').className='btn s'+(veh?' on':'')}
 function drawLt(){drawLedger()}
 function setSys(id,v){setMeta(id,{sys:v===''?'':Math.max(0,parseInt(v,10)||0)});setTimeout(drawLedger,0)}
 function ledgerExport(){
  if(typeof XLSX==='undefined')return alert('엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');
- const P=ledgerPlaces(),I=ledgerRows(),sup=lk==='sup',med=lk==='med',t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
- const head=[sup?'소모품명':'품명'];P.forEach(p=>{head.push(p);if(sup)head.push('수량')});head.push(sup?'총 수량':'합계');if(med)head.push('시스템');head.push('비고');
- const rows=[[(CNAME||'센터')+' 구급 '+KN[lk]+' 관리대장'],['조사일: '+yy],head];let last=null;const cats=new Set(I.map(i=>i.cat||''));
+ const P=ledgerPlaces(),I=ledgerRows(),t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
+ const head=['품명'];P.forEach(p=>{head.push(p);head.push('수량')});head.push('총 수량');head.push('시스템');head.push('비고');
+ const rows=[[(CNAME||'센터')+' 구급 관리대장 ('+scopeLabel()+')'],['조사일: '+yy],head];let last=null;const cats=new Set(I.map(i=>i.cat||''));
  I.forEach(it=>{
   if(cats.size>1&&(it.cat||'')!==last){last=it.cat||'';rows.push([last||'분류 없음'])}
-  const ls=S.lots.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),m=metaOf(it.id),r=[(it.name+(it.spec?' '+it.spec:''))];
-  P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);r.push(pl.map(l=>fmtE(l.exp)+'('+l.qty+')').join('\n'));if(sup)r.push(pl.length?pl.reduce((s,l)=>s+l.qty,0):'')});
-  r.push(ls.reduce((s,l)=>s+l.qty,0));if(med)r.push(m.sys===''||m.sys==null?'':Number(m.sys));
+  const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0).sort((a,b)=>(a.exp||'9')<(b.exp||'9')?-1:1),m=metaOf(it.id),r=[(it.name+(it.spec?' '+it.spec:''))];
+  P.forEach(p=>{const pl=ls.filter(l=>placeOf(l)===p);r.push(pl.map(l=>fmtE(l.exp)+'('+l.qty+')').join('\n'));r.push(pl.length?pl.reduce((s,l)=>s+l.qty,0):'')});
+  r.push(ls.reduce((s,l)=>s+l.qty,0));r.push(m.sys===''||m.sys==null?'':Number(m.sys));
   r.push((m.note?m.note+'\n':'')+recentEv(it.id,8).map(evText).join('\n'));rows.push(r)});
  const ws=XLSX.utils.aoa_to_sheet(rows),wb=XLSX.utils.book_new();
  ws['!cols']=head.map((h,i)=>({wch:i===0?18:h==='비고'?60:14}));
- XLSX.utils.book_append_sheet(wb,ws,KN[lk]+' 관리대장');XLSX.writeFile(wb,(CNAME||'센터')+'_'+KN[lk]+'_관리대장_'+ymd(t)+'.xlsx')}
+ XLSX.utils.book_append_sheet(wb,ws,'관리대장');XLSX.writeFile(wb,(CNAME||'센터')+'_관리대장_'+scopeLabel().replace(/[\\/:*?"<>|]/g,'')+'_'+ymd(t)+'.xlsx')}
 /* 품목 관리 창 */
 function mItem(id){
  hub=id;const it=item(id),m=metaOf(id),ls=lotsOf(id),ev=S.logs.filter(g=>g.itemId===id).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,40);
  mOpen(`<h2 style="margin:0 0 6px;font-size:16px">${dn(it)}</h2>
- <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><div><label>대장 구분</label><select id="k1" onchange="setMeta('${id}',{kind:this.value});hub='';drawLedger()"><option value="med" ${kindOf(it)==='med'?'selected':''}>의약품 관리대장</option><option value="sup" ${kindOf(it)==='sup'?'selected':''}>소모품 관리대장</option></select></div>
- <button class="btn" onclick="mIn('${id}')">+ 입고 추가</button></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><button class="btn" onclick="mIn('${id}')">+ 입고 추가</button></div>
  <label>품목 비고 (대장 비고 칸에 표시)</label><div style="display:flex;gap:6px"><input id="k2" value="${esc(m.note||'')}" style="flex:1"><button class="btn s" onclick="setMeta('${id}',{note:$('#k2').value.trim()});drawLedger()">저장</button></div>
  <h2 style="font-size:14px;margin:14px 0 4px">재고 (보관장소·유효기간별)</h2>
  <table><tr><th>보관장소</th><th>유효기간</th><th>상태</th><th class="r">수량</th><th></th></tr>${ls.length?ls.map(l=>`<tr><td>${esc(placeOf(l))}</td><td>${l.exp?esc(l.exp):'-'}</td><td>${stTag(l)}</td><td class="r"><b>${l.qty}</b></td><td class="r" style="white-space:nowrap"><button class="btn s" onclick="mLot('${l.id}')">수정</button> <button class="btn s" onclick="mMove('${l.id}')">이동</button> <button class="btn s" onclick="mOutLot('${l.id}')">출고·폐기</button></td></tr>`).join(''):'<tr><td colspan="5" class="mu">재고 없음</td></tr>'}</table>
@@ -410,12 +443,13 @@ function rebuild(){
  const mine=new Set(S.allocs.map(a=>a.itemId).concat(S.lots.map(l=>l.itemId)));
  S.items=RI.filter(i=>mine.has(i.id)||i.createdBy===CID).map(r=>Object.assign({},r,{unit:r.unit||'개'}));sched()}
 function startCloud(){
- CLOUD=true;S={items:[],lots:[],logs:[],allocs:[],meta:[]};
+ CLOUD=true;S={items:[],lots:[],logs:[],allocs:[],meta:[],batches:[]};
  const eqC=c=>c.where('centerId','==',CID);
  Cloud.watch('items',{map:o=>({name:o.name,unit:o.unit||'개',spec:o.spec||'',cat:o.cat||'',createdBy:o.createdBy}),cb:a=>{RI=a;rebuild()}});
  Cloud.watch('allocs',{q:eqC,cb:a=>{S.allocs=a;rebuild()}});
  Cloud.watch('lots',{q:eqC,norm:x=>{x.inDate=x.date||x.inDate||'';if(x.rec==null)x.rec=x.qty;return x},map:o=>Object.assign({},o,{date:o.inDate,centerId:CID}),cb:a=>{S.lots=a;rebuild()}});
  Cloud.watch('logs',{q:eqC,map:o=>Object.assign({},o,{centerId:CID}),cb:a=>{S.logs=a;sched()}});
+ Cloud.watch('batches',{cb:a=>{S.batches=a;sched()}});
  Cloud.watch('meta',{q:eqC,map:o=>Object.assign({},o,{centerId:CID}),cb:a=>{S.meta=a;sched()}});
  Cloud.watchDoc('centers',CID,d=>{CNAME=d?d.name:'';$('#cn').textContent=CNAME||'센터';sched()});
  Cloud.onErr=()=>sched();$('#lg').style.display='none';drawAll();csBox()}
