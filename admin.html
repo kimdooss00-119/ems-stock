@@ -258,7 +258,7 @@ function tbHtml(){
  const {fl,f,ids}=scope(),tot=!ids;
  const inScope=S.items.filter(i=>tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch)));
  const base=inScope.filter(i=>!vs||itemCats(i,ids).includes(vs)),its=base.filter(i=>norm(i.name+i.spec).includes(norm(q))),cs=S.centers.filter(c=>!fc||c.id===fc),showCat=S.batches.some(b=>b.sheet)||S.items.some(i=>i.cat);
- const rows=buildRows(its,fl,ids,tot,SPLIT,f),fcol=fl.length>0,nc=cs.length+1,cw=100,fw=fcol?120:0;
+ const rows=buildRows(its,fl,ids,tot,SPLIT,f).filter(r=>!fc||(t=>t.a||t.r||t.s)(sc(r.i.id,fc,r.ids))),fcol=fl.length>0,nc=cs.length+1,cw=100,fw=fcol?120:0;
  const w1=Math.max(8,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.name)))*.7)),w2=Math.max(5,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.spec)))*.5));
  const fname=r=>r.f?esc(shortN(r.f.name,16)):r.un?'직접 입력':'전체 합산';
  const head=`<tr><th class="cn">품목</th><th class="cs">규격</th>${showCat?'<th>분류</th>':''}${fcol?'<th>파일</th>':''}${cs.map(c=>`<th class="c">${esc(c.name)}<br><span class="mu">재고/입고</span></th>`).join('')}<th class="c">전체<br><span class="mu">재고/입고</span></th><th></th></tr>`;
