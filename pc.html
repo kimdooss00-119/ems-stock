@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>구급 소모품 관리 - 로그인</title>
+<style>:root{--bg:#f3f4f2;--sf:#fff;--tx:#1d2325;--mu:#5d686b;--ln:#d9dedd;--ac:#c8312b;--acx:#fff;--er:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#151a1b;--sf:#1f2628;--tx:#e8eded;--mu:#9aa6a8;--ln:#333d3f;--ac:#ef6a63;--acx:#1a0c0b;--er:#ff8a80}}
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);font-family:system-ui,'Noto Sans KR',sans-serif;padding:16px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:20px;width:min(380px,100%)}
+input{width:100%;padding:9px;border:1px solid var(--ln);border-radius:6px;background:var(--sf);color:var(--tx);font:inherit;min-height:38px}
+label{display:block;font-size:12px;color:var(--mu);margin:10px 0 3px}.btn{width:100%;margin-top:6px;background:var(--ac);color:var(--acx);border:0;border-radius:6px;padding:10px;font:inherit;font-weight:700;cursor:pointer}</style></head><body>
+<div class="card"><h1 style="font-size:18px;margin:0 0 4px">🚑 구급 소모품 관리</h1><div style="font-size:12px;color:var(--mu)">관리자 계정은 관리자 페이지로, 센터 계정은 센터 페이지로 자동 이동합니다.</div>
+<label>이메일</label><input id="le" type="email" autocomplete="username"><label>비밀번호</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+<div id="lm" style="color:var(--er);min-height:20px;margin:8px 0;font-size:13px"></div><button class="btn" onclick="doLogin()">로그인</button></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore-compat.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const FB_CFG={apiKey:"AIzaSyBnusgNeBvlhoZQquf4Sr08E5vqV_G8NV8",authDomain:"ems-stock-277e5.firebaseapp.com",projectId:"ems-stock-277e5",storageBucket:"ems-stock-277e5.firebasestorage.app",messagingSenderId:"1026035896295",appId:"1:1026035896295:web:cfc924b78b2dd1a3ea7742"};
+const ORG='main',BOOT_ADMIN='admin@test.com';
+const Cloud=(()=>{
+ let auth=null,db=null,cfg={},prev={},ready={},unsubs=[];
+ const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+ const strip=o=>{const r=JSON.parse(JSON.stringify(o));delete r.id;return r};
+ const mk=(n,x)=>JSON.parse(JSON.stringify(cfg[n].map(strip(x))));
+ const api={err:'',onErr:null,
+  ok:()=>typeof firebase!=='undefined',
+  init(appName){if(db)return true;if(!api.ok())return false;
+   const app=firebase.initializeApp(FB_CFG,appName);auth=app.auth();db=app.firestore();
+   try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
+   return true},
+  email:()=>{const u=auth&&auth.currentUser;return u?String(u.email||'').toLowerCase():''},
+  login:(e,p)=>auth.signInWithEmailAndPassword(e,p),
+  logout(){api.stop();return auth.signOut()},
+  onAuth:cb=>auth.onAuthStateChanged(cb),
+  col:n=>db.collection('orgs').doc(ORG).collection(n),
+  member:()=>db.collection('members').doc(api.email()).get().then(d=>d.exists?d.data():null),
+  setMember:(e,d)=>db.collection('members').doc(e.toLowerCase()).set(d),
+  delMember:e=>db.collection('members').doc(e.toLowerCase()).delete(),
+  fail(m){api.err=m;console.error(m);if(api.onErr)api.onErr(m)},
+  watch(name,o){
+   cfg[name]={norm:o.norm||(x=>x),map:o.map||(x=>x)};prev[name]=new Map();ready[name]=false;
+   const ref=o.q?o.q(api.col(name)):api.col(name);
+   unsubs.push(ref.onSnapshot(s=>{
+    const arr=[],m=new Map();
+    s.forEach(d=>{const x=cfg[name].norm(Object.assign({},d.data(),{id:d.id}));arr.push(x);m.set(d.id,stable(mk(name,x)))});
+    prev[name]=m;ready[name]=true;o.cb(arr)
+   },e=>api.fail('읽기 실패('+name+'): '+e.message)))},
+  watchDoc(name,id,cb){unsubs.push(api.col(name).doc(id).onSnapshot(d=>cb(d.exists?d.data():null),e=>api.fail('읽기 실패('+name+'): '+e.message)))},
+  isReady:n=>!!ready[n],
+  push(name,arr,o){
+   o=o||{};if(!ready[name])return false;
+   const sets=[],dels=[],cur=new Map();
+   arr.forEach(x=>{const d=mk(name,x),s=stable(d);cur.set(x.id,s);if(prev[name].get(x.id)!==s)sets.push([x.id,d])});
+   if(!o.noDelete)prev[name].forEach((s,id)=>{if(!cur.has(id))dels.push(id)});
+   if(!sets.length&&!dels.length)return true;
+   sets.forEach(p=>prev[name].set(p[0],cur.get(p[0])));dels.forEach(id=>prev[name].delete(id));
+   const ops=sets.map(p=>[0,p[0],p[1]]).concat(dels.map(id=>[1,id])),ref=api.col(name);
+   for(let i=0;i<ops.length;i+=400){const b=db.batch();ops.slice(i,i+400).forEach(p=>p[0]?b.delete(ref.doc(p[1])):b.set(ref.doc(p[1]),p[2]));b.commit().catch(e=>api.fail('저장 실패('+name+'): '+e.message))}
+   return true},
+  stop(){unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[];ready={};prev={};cfg={}}
+ };
+ return api})();
+const loginErr=e=>{const c=e&&e.code||'';return /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)?'이메일 또는 비밀번호가 맞지 않습니다.':c==='auth/network-request-failed'?'네트워크 연결을 확인하세요.':c==='auth/too-many-requests'?'시도가 너무 많습니다. 잠시 뒤에 다시 하세요.':'로그인 실패: '+((e&&e.message)||e)};
+const lg=m=>{$('#lm').textContent=m||''};
+async function afterAuth(u){
+ if(!u)return;let m=null;try{m=await Cloud.member()}catch(e){}
+ if(Cloud.email()===BOOT_ADMIN||(m&&m.role==='admin')){lg('관리자 페이지로 이동합니다…');return location.replace('admin.html')}
+ if(m&&m.role==='center'&&m.centerId){lg('센터 페이지로 이동합니다…');return location.replace('center.html')}
+ await Cloud.logout();lg('이 계정은 등록되어 있지 않습니다. 관리자에게 문의하세요.')}
+function doLogin(){const e=$('#le').value.trim(),p=$('#lp').value;if(!e||!p)return lg('이메일과 비밀번호를 입력하세요.');lg('로그인 중…');Cloud.login(e,p).catch(x=>lg(loginErr(x)))}
+if(!Cloud.init('main'))lg('서버 연결 도구를 불러오지 못했습니다. 인터넷 연결을 확인하세요.');else Cloud.onAuth(afterAuth);
+</script></body></html>
