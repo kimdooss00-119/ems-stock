@@ -232,14 +232,15 @@ function delFile(){
 function dash(){
  buildAB();
  const {fl,f,ids}=scope(),tot=!ids;
- const inScope=S.items.filter(i=>tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch)));
+ const hasQ=i=>!fc||(t=>t.a||t.r||t.s)(sc(i.id,fc,ids));
+ const inScope=S.items.filter(i=>(tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch)))&&hasQ(i));
  curCats=[...new Set(inScope.flatMap(i=>itemCats(i,ids)))];
  if(vs&&!curCats.includes(vs))vs='';
  const base=inScope.filter(i=>!vs||itemCats(i,ids).includes(vs));
- let A=0,R=0;base.forEach(i=>{const t=sc(i.id,'',ids);A+=t.a;R+=t.r});
- const al=tot?S.lots.filter(l=>l.exp&&l.qty>0&&dleft(l.exp)<=WARN&&base.some(i=>i.id===l.itemId)):[],ex=al.filter(l=>dleft(l.exp)<0).length;
- const nC=tot?S.centers.length:new Set(S.allocs.filter(a=>ids.has(a.batch)).map(a=>a.centerId)).size;
- const cards=tot?`<div class="cards"><div><b>${nC}</b><span>안전센터</span></div><div><b>${base.length}</b><span>관리 품목</span></div><div><b>${A?Math.round(R/A*100):0}%</b><span>배정 대비 수령 (${R}/${A})</span></div><div><b>${al.length-ex}</b><span>${WARN}일 내 임박</span></div><div><b style="color:var(--er)">${ex}</b><span>만료 재고</span></div><div><b>${S.lots.filter(l=>!l.exp&&l.qty>0&&base.some(i=>i.id===l.itemId)).length}</b><span>유효기간 미입력 재고</span></div></div>`
+ let A=0,R=0;base.forEach(i=>{const t=sc(i.id,fc,ids);A+=t.a;R+=t.r});
+ const al=tot?S.lots.filter(l=>l.exp&&l.qty>0&&dleft(l.exp)<=WARN&&(!fc||l.centerId===fc)&&base.some(i=>i.id===l.itemId)):[],ex=al.filter(l=>dleft(l.exp)<0).length;
+ const nC=fc?1:tot?S.centers.length:new Set(S.allocs.filter(a=>ids.has(a.batch)).map(a=>a.centerId)).size;
+ const cards=tot?`<div class="cards"><div><b>${nC}</b><span>안전센터</span></div><div><b>${base.length}</b><span>관리 품목</span></div><div><b>${A?Math.round(R/A*100):0}%</b><span>배정 대비 수령 (${R}/${A})</span></div><div><b>${al.length-ex}</b><span>${WARN}일 내 임박</span></div><div><b style="color:var(--er)">${ex}</b><span>만료 재고</span></div><div><b>${S.lots.filter(l=>!l.exp&&l.qty>0&&(!fc||l.centerId===fc)&&base.some(i=>i.id===l.itemId)).length}</b><span>유효기간 미입력 재고</span></div></div>`
   :`<div class="cards"><div><b>${nC}</b><span>배정받은 센터</span></div><div><b>${base.length}</b><span>품목</span></div><div><b>${A}</b><span>배정 수량 합계</span></div><div><b>${R}</b><span>입고 수량 합계</span></div></div>`;
  const fch=fl.length?`<div class="row" style="gap:6px"><span class="mu">파일</span><button class="btn s ${!f?'on':''}" onclick="setVF(-1)">총 합계</button>${fl.map((x,k)=>`<button class="btn s ${f&&f.key===x.key?'on':''}" onclick="setVF(${k})" title="${esc(x.date)}">${esc(x.name)}</button>`).join('')}</div>`:'';
  const sch=curCats.length>1?`<div class="row" style="gap:6px"><span class="mu">시트</span><button class="btn s ${!vs?'on':''}" onclick="setVS(-1)">전체 (${inScope.length})</button>${curCats.map((c,k)=>`<button class="btn s ${vs===c?'on':''}" onclick="setVS(${k})">${esc(catLabel(c))} (${inScope.filter(i=>itemCats(i,ids).includes(c)).length})</button>`).join('')}${vs?'<button class="btn s" style="margin-left:auto" onclick="renSheet()">시트 이름 변경</button>':''}</div>`:'';
