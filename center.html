@@ -327,7 +327,8 @@ function setVS(k){const s=scopeInfo();vs=k===-1?'':k===-2?'__un':(s.sh[k]||{}).n
 /* ---------- 관리대장 (선택한 파일·시트의 내용) ---------- */
 const DEF='감염관리실';
 let lq='',lst='',veh=false,hub='';
-const placeOf=l=>l.place||DEF;
+const hasCfg=()=>{const c=(S.meta||[]).find(m=>m.itemId==='__cfg');return !!(c&&c.vehicles&&c.vehicles.length)};
+const placeOf=l=>{const p=l.place||DEF;return p==='구급차'&&!hasCfg()?defVeh():p};
 const vBase=()=>(CNAME||'').replace(/(119)?안전센터$|센터$/,'').trim();
 const defVeh=()=>vBase()+'구급차';
 function vehicles(){const c=metaOf('__cfg');if(c.vehicles&&c.vehicles.length)return c.vehicles;
@@ -390,7 +391,7 @@ function drawLedger(){
  $('#lt').querySelectorAll('textarea.nt').forEach(t=>{t.style.height='auto';t.style.height=Math.max(34,t.scrollHeight)+'px'});
  $('#lv').className='btn s'+(veh?' on':'')}
 /* 구급차 추가·이름 변경 */
-function saveVeh(list){setMeta('__cfg',{vehicles:list})}
+function saveVeh(list){if(!hasCfg()){S.lots.forEach(l=>{if(l.place==='구급차')l.place=defVeh()});save()}setMeta('__cfg',{vehicles:list})}
 function mAddVeh(){
  const V=vehicles();mOpen(`<h2 style="margin:0 0 4px;font-size:16px">구급차 추가</h2><div class="mu">대장에 구급차 칸이 하나 더 생깁니다. 센터에 구급차가 여러 대일 때 추가하세요.</div>
  <label>구급차 이름</label><input id="w1" value="${esc(defVeh()+(V.length+1))}" style="width:100%" onkeydown="if(event.key==='Enter')doAddVeh()">
