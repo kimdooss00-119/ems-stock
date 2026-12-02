@@ -53,7 +53,9 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 .tabs .btn.on,#sb .btn.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
 #sb .btn.s{font-size:15px;min-height:40px;padding:6px 16px}#sb .mu{font-size:14px;font-weight:700;color:var(--tx);width:44px!important}
 .lgt td.sp{min-width:70px;color:var(--mu)}.lgt textarea.nt{width:100%;min-height:34px;resize:vertical;font:inherit;font-size:13px;color:var(--tx);background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:5px 7px;margin-bottom:4px}
-.lgt{font-size:13px}.lgt th,.lgt td{border:1px solid var(--ln);vertical-align:top;padding:6px 8px}.lgt th{text-align:center;background:var(--bg);z-index:1}
+.lgt{font-size:13px}.lgt td.nm,.lgt td.sp{white-space:nowrap}.lgt:not(.fx) .ln{white-space:nowrap}
+.lgt th{position:sticky;position:-webkit-sticky}.lgt th .rz{position:absolute;top:0;right:-3px;width:8px;height:100%;cursor:col-resize;z-index:3}.lgt th .rz:hover{background:var(--ac);opacity:.5}
+.lgt.fx td{white-space:normal;overflow-wrap:anywhere}.lgt.fx .ln{white-space:normal}.lgt.fx textarea.nt{min-width:0}.lgt th,.lgt td{border:1px solid var(--ln);vertical-align:top;padding:6px 8px}.lgt th{text-align:center;background:var(--bg);z-index:1}
 .lgt td.nm{min-width:120px}.lgt td.nm a{color:var(--tx);font-weight:700;text-decoration:none}.lgt td.nm a:hover{text-decoration:underline}
 .ln{cursor:pointer;white-space:nowrap;line-height:1.55}.ln:hover{text-decoration:underline}.ln.exp{color:var(--er);font-weight:700}.ln.soon{color:var(--wn);font-weight:700}.ln.pn{color:var(--wn)}
 .lgt .bn{min-width:260px;font-size:12px;color:var(--mu);line-height:1.5}.lgt tr.gh td{background:var(--bg);font-weight:700;text-align:center}.lgt input.sys{width:70px;text-align:right;min-height:28px;padding:2px 6px}
@@ -81,7 +83,7 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 <div id="vl" class="card" style="display:none"><div id="lh"></div>
  <div class="ctl"><input id="lq" type="search" placeholder="품목 검색 (예: 거즈, ㄴㅌ)" oninput="lq=this.value;drawLedger()"><select id="ls" onchange="lst=this.value;drawLedger()"><option value="">상태 전체</option><option value="exp">만료 포함</option><option value="soon">임박 포함</option><option value="pn">유효기간 미입력 포함</option></select>
  <button class="btn s" id="lv" onclick="veh=!veh;drawLedger()" title="구급차 보관장소만 표시">구급차 비치 현황만</button><span style="flex:1"></span>
- <button class="btn" onclick="mIn('')">+ 입고 추가</button><button class="btn s" onclick="ledgerExport()">엑셀 내보내기</button><button class="btn s" onclick="window.print()">인쇄</button></div>
+ <button class="btn s" onclick="mAddVeh()" style="min-height:36px;font-size:13px">+ 구급차 추가</button><button class="btn s" onclick="cwReset()" title="열 너비를 자동으로 되돌립니다">열 너비 초기화</button><button class="btn" onclick="mIn('')">+ 입고 추가</button><button class="btn s" onclick="ledgerExport()">엑셀 내보내기</button><button class="btn s" onclick="window.print()">인쇄</button></div>
  <div class="mu noprint" style="margin-bottom:6px">칸 안의 <b>유효기간(수량)</b>을 누르면 수정·이동·출고를 할 수 있고, 품명을 누르면 품목 관리 창이 열립니다. <span style="color:var(--er)">빨강=만료</span> <span style="color:var(--wn)">주황=임박·미입력</span></div>
  <div class="scr" id="lt" style="max-height:calc(100vh - 300px)"></div></div>
 <div id="vh" class="card" style="display:none"><h2>입출고 이력</h2>
@@ -326,7 +328,11 @@ function setVS(k){const s=scopeInfo();vs=k===-1?'':k===-2?'__un':(s.sh[k]||{}).n
 const DEF='감염관리실';
 let lq='',lst='',veh=false,hub='';
 const placeOf=l=>l.place||DEF;
-const isVeh=p=>/구급|차량|차$/.test(p);
+const vBase=()=>(CNAME||'').replace(/(119)?안전센터$|센터$/,'').trim();
+const defVeh=()=>vBase()+'구급차';
+function vehicles(){const c=metaOf('__cfg');if(c.vehicles&&c.vehicles.length)return c.vehicles;
+ const ex=[...new Set(S.lots.map(placeOf))].filter(p=>p!==DEF&&/구급|차량/.test(p));return ex.length?ex:[defVeh()]}
+const isVeh=p=>vehicles().includes(p);
 const metaOf=id=>S.meta.find(m=>m.itemId===id)||{};
 function setMeta(itemId,patch){let m=S.meta.find(x=>x.itemId===itemId);if(!m){m={id:CID+'_'+itemId,itemId,centerId:CID,sys:'',note:''};S.meta.push(m)}Object.assign(m,patch);Cloud.push('meta',S.meta,{noDelete:true})}
 const fmtE=e=>e?e.slice(2,4)+'.'+(+e.slice(5,7))+'.'+(+e.slice(8,10)):'미입력';
@@ -337,17 +343,35 @@ function evText(g){const q=Math.abs(g.d);let t;
 const scoped=()=>vf||vs;
 function evOf(id){const ids=scoped()?new Set(LV.map(l=>l.id)):null;return S.logs.filter(g=>g.itemId===id&&!g.voided&&(!ids||ids.has(g.lotId)))}
 const recentEv=(id,n)=>evOf(id).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,n).reverse();
-function ledgerPlaces(){const ids=new Set(IV.map(i=>i.id)),s=new Set();
- LV.forEach(l=>{if(l.qty>0&&ids.has(l.itemId))s.add(placeOf(l))});if(!s.size)s.add(DEF);
- const r=p=>/감염/.test(p)?0:isVeh(p)?1:2;return [...s].sort((x,y)=>r(x)-r(y)||(x<y?-1:1))}
+function ledgerPlaces(){const V=vehicles(),ids=new Set(IV.map(i=>i.id)),o=new Set();
+ LV.forEach(l=>{if(l.qty>0&&ids.has(l.itemId)){const p=placeOf(l);if(p!==DEF&&!V.includes(p))o.add(p)}});
+ return [DEF].concat(V,[...o].sort())}
 function ledgerRows(){return IV.filter(it=>matchQ(it,lq)&&(!lst||itSt(it).has(lst)))
  .slice().sort((a,b)=>((a.cat||'')<(b.cat||'')?-1:(a.cat||'')>(b.cat||'')?1:0)||(a.name<b.name?-1:1))}
+/* 열 너비 (마우스로 조절, 기본은 가장 긴 글자에 맞춰 자동) */
+let CW={};try{CW=JSON.parse(localStorage.getItem('emsPcCols')||'{}')}catch(e){}
+const CWD={nm:150,sp:90,tot:70,sys:90,bn:340};const cwDef=k=>CWD[k]||(k[0]==='q'?56:230);
+const cwSave=()=>{try{localStorage.setItem('emsPcCols',JSON.stringify(CW))}catch(e){}};
+function cwReset(){CW={};cwSave();drawLedger()}
+function rzStart(ev,k){
+ ev.preventDefault();ev.stopPropagation();const tb=$('#lt table');if(!tb)return;
+ if(!Object.keys(CW).length){ // 처음 조절하면 지금 보이는 너비를 그대로 고정해서 시작
+  const ths=[...tb.querySelectorAll('colgroup col')],row=[...tb.tBodies[0].rows].find(r=>r.cells.length===ths.length);
+  ths.forEach((c,i)=>{const w=row?row.cells[i].getBoundingClientRect().width:cwDef(c.dataset.k);const k=c.dataset.k,mn=k[0]==='p'?150:k[0]==='q'?48:({nm:80,sp:60,tot:56,sys:80,bn:260})[k]||60;CW[k]=Math.max(mn,Math.round(w))});
+  tb.classList.add('fx');tb.style.tableLayout='fixed';tb.querySelectorAll('colgroup col').forEach(c=>c.style.width=CW[c.dataset.k]+'px');
+  tb.style.width=Object.values(CW).reduce((a,b)=>a+b,0)+'px'}
+ const col=[...tb.querySelectorAll('colgroup col')].find(c=>c.dataset.k===k),x0=ev.clientX,w0=CW[k]||cwDef(k);
+ const mv=e=>{CW[k]=Math.max(36,Math.round(w0+e.clientX-x0));col.style.width=CW[k]+'px';tb.style.width=[...tb.querySelectorAll('colgroup col')].reduce((a,c)=>a+(parseFloat(c.style.width)||cwDef(c.dataset.k)),0)+'px'};
+ const up=()=>{document.removeEventListener('mousemove',mv);document.removeEventListener('mouseup',up);cwSave()};
+ document.addEventListener('mousemove',mv);document.addEventListener('mouseup',up)}
 function drawLedger(){
  const t=new Date(),yy=String(t.getFullYear()).slice(2)+'.'+(t.getMonth()+1)+'.'+t.getDate()+'.';
  $('#lh').innerHTML=`<h2 style="font-size:17px;margin:0 0 8px">${esc(CNAME||'센터')} 구급 관리대장 <span class="tag t-ok" style="font-size:12px">${esc(scopeLabel())}</span> <span class="mu">조사일: ${yy}</span></h2>`;
- const P=ledgerPlaces().filter(p=>!veh||isVeh(p)),I=ledgerRows(),sub=true,nc=2+P.length*2+(veh?0:3);
+ const V=vehicles(),P=ledgerPlaces().filter(p=>!veh||V.includes(p)),I=ledgerRows(),nc=2+P.length*2+(veh?0:3);
+ const keys=['nm','sp'];P.forEach(p=>{keys.push('p:'+p);keys.push('q:'+p)});if(!veh){keys.push('tot','sys','bn')}
+ const fx=Object.keys(CW).length>0,rz=k=>`<span class="rz" onmousedown="rzStart(event,this.parentNode.dataset.k)" ondblclick="event.stopPropagation();delete CW[this.parentNode.dataset.k];cwSave();drawLedger()" title="끌어서 너비 조절 · 더블클릭하면 이 열만 자동"></span>`;
  const cats=new Set(I.map(i=>i.cat||''));let last=null;
- let h=`<table class="lgt"><thead><tr><th>품명</th><th>규격</th>${P.map(p=>`<th colspan="2">${esc(p)}</th>`).join('')}${veh?'':'<th>합계</th><th>시스템</th><th>비고</th>'}</tr></thead><tbody>`;
+ let h=`<table class="lgt ${fx?'fx':''}" style="${fx?'table-layout:fixed;width:'+keys.reduce((a,k)=>a+(CW[k]||cwDef(k)),0)+'px':''}"><colgroup>${keys.map(k=>`<col data-k="${esc(k)}" ${fx?`style="width:${CW[k]||cwDef(k)}px"`:''}>`).join('')}</colgroup><thead><tr><th data-k="nm">품명${rz('nm')}</th><th data-k="sp">규격${rz('sp')}</th>${P.map(p=>{const vi=V.indexOf(p);return `<th colspan="2" data-k="p:${esc(p)}" ${vi>=0?`ondblclick="mVeh(${vi})" title="더블클릭하면 이름을 바꿀 수 있습니다" style="cursor:pointer"`:''}>${vi>=0?'🚑 ':''}${esc(p)}${rz('p:'+p)}</th>`}).join('')}${veh?'':`<th data-k="tot">합계${rz('tot')}</th><th data-k="sys">시스템${rz('sys')}</th><th data-k="bn">비고${rz('bn')}</th>`}</tr></thead><tbody>`;
  if(!I.length)h+=`<tr><td colspan="${nc}" class="mu" style="padding:16px;text-align:center">${IV.length?'조건에 맞는 품목이 없습니다.':'이 파일·시트에 수량이 있는 품목이 없습니다.'}</td></tr>`;
  let gt=0;
  I.forEach(it=>{
@@ -365,6 +389,24 @@ function drawLedger(){
  $('#lt').innerHTML=h+'</tbody></table>';
  $('#lt').querySelectorAll('textarea.nt').forEach(t=>{t.style.height='auto';t.style.height=Math.max(34,t.scrollHeight)+'px'});
  $('#lv').className='btn s'+(veh?' on':'')}
+/* 구급차 추가·이름 변경 */
+function saveVeh(list){setMeta('__cfg',{vehicles:list})}
+function mAddVeh(){
+ const V=vehicles();mOpen(`<h2 style="margin:0 0 4px;font-size:16px">구급차 추가</h2><div class="mu">대장에 구급차 칸이 하나 더 생깁니다. 센터에 구급차가 여러 대일 때 추가하세요.</div>
+ <label>구급차 이름</label><input id="w1" value="${esc(defVeh()+(V.length+1))}" style="width:100%" onkeydown="if(event.key==='Enter')doAddVeh()">
+ <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" onclick="doAddVeh()">추가</button><button class="btn s" onclick="mClose()">취소</button></div>`);setTimeout(()=>{const e=$('#w1');if(e){e.focus();e.select()}},50)}
+function doAddVeh(){const n=$('#w1').value.trim(),V=vehicles();if(!n)return alert('이름을 입력하세요.');if(n===DEF||V.includes(n))return alert('이미 있는 이름입니다.');saveVeh(V.concat(n));mClose();drawAll()}
+function mVeh(i){
+ const V=vehicles(),n=V[i];if(n==null)return;const has=S.lots.some(l=>l.qty>0&&placeOf(l)===n);
+ mOpen(`<h2 style="margin:0 0 4px;font-size:16px">구급차 이름 변경</h2><div class="mu">이 칸에 있는 재고(${S.lots.filter(l=>l.qty>0&&placeOf(l)===n).length}건)도 새 이름으로 같이 바뀝니다.</div>
+ <label>구급차 이름</label><input id="w1" value="${esc(n)}" style="width:100%" onkeydown="if(event.key==='Enter')doRenVeh(${i})">
+ <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" onclick="doRenVeh(${i})">저장</button>${V.length>1&&!has?`<button class="btn s" style="color:var(--er)" onclick="doDelVeh(${i})">이 구급차 삭제</button>`:''}<button class="btn s" onclick="mClose()">취소</button></div>
+ ${V.length>1&&has?'<div class="mu" style="margin-top:8px">재고가 남아 있는 구급차는 삭제할 수 없습니다. 먼저 다른 장소로 이동하세요.</div>':''}`);setTimeout(()=>{const e=$('#w1');if(e){e.focus();e.select()}},50)}
+function doRenVeh(i){
+ const V=vehicles(),old=V[i],n=$('#w1').value.trim();if(!n)return alert('이름을 입력하세요.');if(n===old){mClose();return}
+ if(n===DEF||V.includes(n))return alert('이미 있는 이름입니다.');
+ S.lots.forEach(l=>{if(placeOf(l)===old)l.place=n});const nv=V.slice();nv[i]=n;save();saveVeh(nv);mClose();drawAll()}
+function doDelVeh(i){const V=vehicles();if(V.length<2)return;saveVeh(V.filter((x,k)=>k!==i));mClose();drawAll()}
 function drawLt(){drawLedger()}
 function setNote(id,v){setMeta(id,{note:v.trim()})}
 function setSys(id,v){setMeta(id,{sys:v===''?'':Math.max(0,parseInt(v,10)||0)});setTimeout(drawLedger,0)}
@@ -392,7 +434,7 @@ function mItem(id){
  <table><tr><th>보관장소</th><th>유효기간</th><th>상태</th><th class="r">수량</th><th></th></tr>${ls.length?ls.map(l=>`<tr><td>${esc(placeOf(l))}</td><td>${l.exp?esc(l.exp):'-'}</td><td>${stTag(l)}</td><td class="r"><b>${l.qty}</b></td><td class="r" style="white-space:nowrap"><button class="btn s" onclick="mLot('${l.id}')">수정</button> <button class="btn s" onclick="mMove('${l.id}')">이동</button> <button class="btn s" onclick="mOutLot('${l.id}')">출고·폐기</button></td></tr>`).join(''):'<tr><td colspan="5" class="mu">재고 없음</td></tr>'}</table>
  <h2 style="font-size:14px;margin:14px 0 4px">입출고 내역</h2>${evTable(ev)}
  <div style="margin-top:14px;text-align:right"><button class="btn s" onclick="mClose()">닫기</button></div>`,true)}
-const dlHtml=()=>`<datalist id="dl">${[...new Set([DEF,'구급차'].concat(S.lots.map(placeOf)))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
+const dlHtml=()=>`<datalist id="dl">${[...new Set([DEF].concat(vehicles(),S.lots.map(placeOf)))].map(p=>`<option value="${esc(p)}">`).join('')}</datalist>`;
 function mIn(itemId){
  const L=S.items.slice().sort((a,b)=>a.name<b.name?-1:1);
  mOpen(`<h2 style="margin:0 0 4px;font-size:16px">입고 추가</h2><div class="mu">수령한 물품, 보충한 물품을 직접 입고합니다.</div>
@@ -413,7 +455,7 @@ function mMove(id){
  const l=S.lots.find(x=>x.id===id);if(!l)return;
  mOpen(`<h2 style="margin:0 0 4px;font-size:16px">${dn(item(l.itemId))} 이동</h2><div class="mu">현재 ${esc(placeOf(l))} · 유효기간 ${esc(l.exp||'미입력')} · 수량 ${l.qty}</div>
  <label>이동할 수량 (최대 ${l.qty})</label><input id="v1" type="number" min="1" max="${l.qty}" value="${l.qty}" style="width:100%">
- <label>도착 보관장소</label><input id="v2" list="dl" placeholder="예: 구급차" style="width:100%">${dlHtml()}
+ <label>도착 보관장소</label><input id="v2" list="dl" placeholder="예: ${esc(vehicles()[0])}" style="width:100%">${dlHtml()}
  <label>이동일</label><input id="v3" type="date" value="${ymd(new Date())}" style="width:100%">
  <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" style="flex:1" onclick="saveMove('${id}')">이동</button><button class="btn s" onclick="mClose()">취소</button></div>`)}
 function saveMove(id){
