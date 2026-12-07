@@ -9,14 +9,14 @@
 :root[data-theme="dark"]{--bg:#151a1b;--sf:#1f2628;--tx:#e8eded;--mu:#9aa6a8;--ln:#333d3f;--ac:#ef6a63;--acx:#1a0c0b;--ok:#5fc79a;--wn:#f0b254;--wnb:#3a2c10;--er:#ff8a80;--erb:#3d1b18;--okb:#173326}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--tx);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif}
-.app{max-width:760px;margin:0 auto;padding:0 14px 84px}
+.app{max-width:760px;margin:0 auto;padding:0 14px 104px}
 header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:12px 0 8px;z-index:5;display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ln)}
 h1{font-size:18px;margin:0;font-weight:700}
 .who{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mu)}
 .who input{width:96px}
-nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--ln);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:6}
-nav button{flex:1;border:0;background:none;color:var(--mu);padding:12px 2px;font:inherit;font-size:13px;cursor:pointer;border-top:3px solid transparent}
-nav button.on{color:var(--ac);font-weight:700;border-top-color:var(--ac)}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:2px solid var(--ln);display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));z-index:6;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+nav button{flex:1;border:2px solid var(--ln);background:var(--bg);color:var(--tx);padding:13px 4px;font:inherit;font-size:17px;font-weight:700;border-radius:12px;cursor:pointer}
+nav button.on{background:var(--ac);border-color:var(--ac);color:var(--acx)}
 input,select,textarea,button{font:inherit;color:var(--tx)}
 input,select,textarea{width:100%;padding:10px;border:1px solid var(--ln);border-radius:6px;background:var(--sf);min-height:44px}
 label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
@@ -143,7 +143,7 @@ const dateOf=g=>g.date||g.ts.slice(0,10);
 const lastOut=id=>{const a=S.logs.filter(g=>g.itemId===id&&g.type==='out'&&!g.voided).sort((x,y)=>dateOf(x)+x.ts<dateOf(y)+y.ts?-1:1).pop();return a?dateOf(a)+' (담당 '+esc(a.user)+')':'-'};
 const inUser=l=>{const g=S.logs.filter(x=>x.lotId===l.id&&x.type==='in'&&!x.voided).pop();return g?g.user:(l.auto?'자동 입고':'-')};
 let tab='stock',flt='ok',rf=addD(-30),rt=ymd(new Date());
-const TABS=[['stock','재고'],['in','입고'],['hist','이력'],['exp','엑셀']];
+const TABS=[['stock','재고'],['in','입고'],['hist','이력']];
 function go(t){tab=t;ed=null;eo=null;render()}
 function msg(t){alert(t)}
 function user(){const u=$('#u').value.trim();if(!u){msg('담당자 이름을 먼저 입력하세요.');$('#u').focus();return null}S.user=u;return u}
