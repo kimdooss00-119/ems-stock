@@ -176,18 +176,20 @@ function drawKpi(){const r=stats(),b=(k,n,t,c)=>`<button class="${c||''} ${st===
 function kpi(k){
  if(k==='all'||k===''){st='';$('#ss').value='';sq='';$('#sq').value='';sc='';$('#sc').value='';tabTo('dash');drawAll();return}
  setSt(st===k?'':k);if(!st)return;tabTo('dash');
- const L=LV.filter(l=>l.qty>0&&stOf(l)===k).sort((a,b)=>Math.abs(dleft(a.exp))-Math.abs(dleft(b.exp)));
- if(!L.length)return;const f=L[0];open=new Set([f.itemId]);hl=f.itemId;
- if(f.exp)cm=f.exp.slice(0,7);if(f.exp)sd=f.exp;drawAll();
- const e=document.getElementById('it_'+f.itemId);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})}
+ sd='';open=new Set();hl='';drawCal();drawTb();
+ const e=$('#tb');if(e&&e.scrollIntoView)e.scrollIntoView({block:'start',behavior:'smooth'})}
+function clrView(){st='';sd='';open=new Set();hl='';const s=$('#ss');if(s)s.value='';drawKpi();drawCal();drawTb()}
+const bnr=()=>{const T={soon:WARN+'일 내 임박',exp:'만료',pn:'유효기간 미입력'};const t=sd?sd+' 유효기간 도래':T[st];return t?`<div style="display:flex;gap:10px;align-items:center;padding:8px 4px 10px"><b>${t} 품목만 보는 중</b><button class="btn s" onclick="clrView()">전체 품목 보기</button></div>`:''};
+/* 만기 알림 팝업에서 품목을 누르면 그 품목으로 이동(팝업은 닫힘) */
+function goItem(id){mClose();sq='';sc='';st='';sd='';vf='';vs='';['#sq','#sc','#ss'].forEach(x=>{const e=$(x);if(e)e.value=''});tabTo('dash');open=new Set([id]);hl=id;drawAll();setTimeout(()=>{const e=document.getElementById('it_'+id);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},60)}
 function setSt(v){st=v||'';const s=$('#ss');if(s)s.value=st==='all'?'':st;hl='';drawKpi();drawTb()}
 function setTab(t){tabTo(t);if(t==='hist')drawHist();if(t==='led')drawLedger()}
 function tabTo(t){tab=t;['dash','led','hist'].forEach(k=>{const b=$('#tb_'+k);if(b)b.className='btn s'+(t===k?' on':'')});$('#vd').style.display=t==='dash'?'':'none';$('#vh').style.display=t==='hist'?'':'none';$('#vl').style.display=t==='led'?'':'none';$('#sb').style.display=t==='hist'?'none':''}
 function onSq(v){sq=v;hl='';drawTb()}
 /* ---------- 달력 ---------- */
 function calMove(n){const[y,m]=cm.split('-').map(Number),d=new Date(y,m-1+n,1);cm=d.getFullYear()+'-'+p2(d.getMonth()+1);drawCal()}
-function calToday(){cm=ymd(new Date()).slice(0,7);sd=ymd(new Date());drawCal()}
-function pickDay(d){sd=sd===d?'':d;drawCal()}
+function calToday(){cm=ymd(new Date()).slice(0,7);sd='';open=new Set();drawCal();drawTb()}
+function pickDay(d){sd=sd===d?'':d;hl='';open=new Set(sd?vis().map(i=>i.id):[]);drawCal();drawTb();const e=$('#tb');if(sd&&e&&e.scrollIntoView)e.scrollIntoView({block:'nearest',behavior:'smooth'})}
 function drawCal(){
  const[y,m]=cm.split('-').map(Number),first=new Date(y,m-1,1),last=new Date(y,m,0).getDate(),lead=first.getDay(),td=ymd(new Date());
  const by={};LV.forEach(l=>{if(l.qty>0&&l.exp&&l.exp.slice(0,7)===cm)(by[l.exp]=by[l.exp]||[]).push(l)});
@@ -200,30 +202,31 @@ function drawCal(){
   cells+=`<div class="day ${ds===td?'t':''} ${ds===sd?'sel':''}" onclick="pickDay('${ds}')"><div class="n">${d}</div>${ids.slice(0,3).map(id=>`<div class="ch ${c}" title="${esc(item(id).name)} ${g[id]}${esc(item(id).unit)}">${esc(item(id).name)} ×${g[id]}</div>`).join('')}${ids.length>3?`<div class="more">외 ${ids.length-3}품목</div>`:''}</div>`}
  const t=cm.replace('-','년 ')+'월';
  $('#cal').innerHTML=`<h2>유효기간 달력 <span class="mu">${t} 도래 ${nl}건 · ${nq}개</span><span style="flex:1"></span><button class="btn s" onclick="calMove(-1)">◀</button><b>${t}</b><button class="btn s" onclick="calMove(1)">▶</button><button class="btn s" onclick="calToday()">오늘</button></h2>
- <div class="mu" style="margin-bottom:6px"><span class="tag c-er">만료</span><span class="tag c-wn">${WARN}일 내 임박</span><span class="tag c-ok">여유</span> 날짜를 누르면 아래에 품목이 나옵니다. 유효기간이 비어 있는 입고분은 달력에 나오지 않습니다.</div><div class="cal">${cells}</div>`;
+ <div class="mu" style="margin-bottom:6px"><span class="tag c-er">만료</span><span class="tag c-wn">${WARN}일 내 임박</span><span class="tag c-ok">여유</span> 날짜를 누르면 오른쪽 품목표에 그 날 만료되는 품목이 펼쳐져 나옵니다. 유효기간이 비어 있는 입고분은 달력에 나오지 않습니다.</div><div class="cal">${cells}</div>`;
  drawDay()}
 function drawDay(){
- const e=$('#cday');if(!sd){e.innerHTML='';return}
+ const e=$('#cday');if(e)e.innerHTML='';return;/* 날짜별 품목은 이제 오른쪽 품목표에 표시 */
  const L=LV.filter(l=>l.qty>0&&l.exp===sd);
  e.innerHTML=`<h2 style="margin-top:12px">${sd} 유효기간 도래 ${L.length?'':'<span class="mu">없음</span>'}</h2>`+(L.length?`<table><tr><th>품목</th><th class="r">수량</th><th>입고일</th><th>상태</th><th></th></tr>${L.map(l=>`<tr><td>${dn(item(l.itemId))}</td><td class="r">${l.qty}</td><td>${esc(l.inDate||'-')}</td><td>${stTag(l)}</td><td class="r"><button class="btn s" onclick="mLot('${l.id}')">수정</button></td></tr>`).join('')}</table>`:'')}
 const stTag=l=>{const s=stOf(l),d=dleft(l.exp);return s==='pn'?'<span class="tag t-wn">미입력</span>':s==='exp'?'<span class="tag t-er">만료 '+(-d)+'일 경과</span>':s==='soon'?'<span class="tag t-wn">남은일자 '+d+'일</span>':'<span class="mu">남은일자 '+d+'일</span>'};
 /* ---------- 품목 표 ---------- */
 function vis(){
- return IV.filter(i=>matchQ(i,sq)&&(!sc||i.cat===sc)&&(!st||st==='all'||itSt(i).has(st)));}
+ return IV.filter(i=>matchQ(i,sq)&&(!sc||i.cat===sc)&&(!st||st==='all'||itSt(i).has(st))&&(!sd||LV.some(l=>l.itemId===i.id&&l.qty>0&&l.exp===sd)));}
 function drawSc(){const cats=[...new Set(IV.map(i=>i.cat).filter(Boolean))],e=$('#sc');e.innerHTML='<option value="">분류 전체</option>'+cats.map(c=>`<option ${c===sc?'selected':''}>${esc(c)}</option>`).join('')}
 function drawTb(){
- const L=vis().sort((a,b)=>(a.id===hl?-1:b.id===hl?1:0)||(a.name<b.name?-1:1));
+ const mn=i=>Math.min(...LV.filter(l=>l.itemId===i.id&&l.qty>0&&l.exp).map(l=>dleft(l.exp)),1e9),byU=(st==='soon'||st==='exp');
+ const L=vis().sort((a,b)=>(a.id===hl?-1:b.id===hl?1:0)||(byU?mn(a)-mn(b):0)||(a.name<b.name?-1:1)),B=bnr();
  $('#cnt').textContent=L.length+'개 품목';
- if(!IV.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
- if(!L.length){$('#tb').innerHTML='<div class="mu" style="padding:16px">조건에 맞는 품목이 없습니다.</div>';return}
- $('#tb').innerHTML=`<table><tr><th>품목</th><th>규격</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
+ if(!IV.length){$('#tb').innerHTML=B+'<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
+ if(!L.length){$('#tb').innerHTML=B+'<div class="mu" style="padding:16px">조건에 맞는 품목이 없습니다.</div>';return}
+ $('#tb').innerHTML=B+`<table><tr><th>품목</th><th>규격</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
   const ls=LV.filter(l=>l.itemId===it.id&&l.qty>0),t=ls.reduce((s,l)=>s+l.qty,0),ex=ls.filter(l=>stOf(l)==='exp').length,sn=ls.filter(l=>stOf(l)==='soon').length,pn=ls.filter(l=>stOf(l)==='pn').length,o=open.has(it.id);
   const lo=S.logs.filter(g=>g.itemId===it.id&&g.type==='out'&&!g.voided).sort((x,y)=>dateOf(x)<dateOf(y)?1:-1)[0];
   return `<tr class="it ${it.id===hl?'hl':''}" id="it_${it.id}" onclick="tgl('${it.id}')"><td>${o?'▾':'▸'} <b>${esc(it.name)}</b></td><td class="mu">${esc(it.spec||'')}</td><td>${esc(it.cat||'-')}</td><td class="r"><b>${t}</b> ${esc(it.unit||'')}</td><td>${ex?'<span class="tag t-er">만료 '+ex+'</span>':''}${sn?'<span class="tag t-wn">임박 '+sn+'</span>':''}${pn?'<span class="tag t-wn">미입력 '+pn+'</span>':''}${!ex&&!sn&&!pn?'<span class="mu">정상</span>':''}</td><td class="mu">${lo?dateOf(lo)+' ('+esc(lo.user)+')':'-'}</td></tr>${o?`<tr class="sub"><td colspan="6">${subHtml(it)}</td></tr>`:''}`}).join('')}</table>`}
 function tgl(id){open.has(id)?open.delete(id):open.add(id);drawTb()}
 function subHtml(it){
  const ls=lotsOf(it.id),ev=S.logs.filter(g=>g.itemId===it.id).sort((a,b)=>dateOf(a)+a.ts<dateOf(b)+b.ts?1:-1).slice(0,12);
- return `<b>입고분(유효기간별)</b><table><tr><th>입고일</th><th>유효기간</th><th>상태</th><th class="r">수량</th><th>메모</th><th></th></tr>${ls.length?ls.map(l=>`<tr><td>${esc(l.inDate||'-')}</td><td>${l.exp?esc(l.exp):'-'}</td><td>${stTag(l)}</td><td class="r"><b>${l.qty}</b></td><td class="mu">${esc(memoOf(l))}</td><td class="r"><button class="btn s ${l.exp?'':'on'}" onclick="mLot('${l.id}')">${l.exp?'수정':'유효기간 입력'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="mu">재고 없음</td></tr>'}</table>
+ return `<b>입고분(유효기간별)</b><table><tr><th>입고일</th><th>유효기간</th><th>상태</th><th class="r">수량</th><th>메모</th><th></th></tr>${ls.length?ls.map(l=>`<tr${sd&&l.exp===sd?' style="background:var(--wnb)"':''}><td>${esc(l.inDate||'-')}</td><td>${l.exp?esc(l.exp):'-'}</td><td>${stTag(l)}</td><td class="r"><b>${l.qty}</b></td><td class="mu">${esc(memoOf(l))}</td><td class="r"><button class="btn s ${l.exp?'':'on'}" onclick="mLot('${l.id}')">${l.exp?'수정':'유효기간 입력'}</button></td></tr>`).join(''):'<tr><td colspan="6" class="mu">재고 없음</td></tr>'}</table>
  <div style="margin-top:10px"><b>최근 입출고 내역</b></div>${evTable(ev)}`}
 function evTable(ev){return ev.length?`<table><tr><th>일자</th><th>구분</th><th>유효기간</th><th>담당</th><th>사유</th><th class="r">수량</th><th></th></tr>${ev.map(g=>`<tr class="${g.voided?'void':''}"><td>${dateOf(g)}</td><td><span class="tag ${g.type==='in'?'t-ok':g.type==='out'?'t-wn':'t-er'}">${EV[g.type]||esc(g.type)}</span>${g.voided?'<span class="tag t-er">삭제됨</span>':''}</td><td>${esc(g.exp||'-')}</td><td>${esc(g.user||'')}</td><td class="mu">${esc(g.note||'')}</td><td class="r"><b>${g.d>0?'+':''}${g.d}</b></td><td class="r" style="white-space:nowrap">${g.voided||g.type==='fix'?'':`${g.type==='out'?`<button class="btn s" onclick="mOut('${g.id}')">수정</button> `:''}<button class="btn s" onclick="fix('${g.id}')">삭제</button>`}</td></tr>`).join('')}</table>`:'<div class="mu">내역이 없습니다.</div>'}
 function drawHist(){
@@ -239,8 +242,8 @@ let AUTO_AL=false;
 function showAlert(){
  const L=alertList(),ex=L.filter(l=>dleft(l.exp)<0).length;
  mOpen(`<h2 style="margin:0 0 4px;font-size:18px">만기 알림</h2>
- <div class="mu" style="margin-bottom:10px">만료됐지만 아직 폐기하지 않은 재고 <b style="color:var(--er)">${ex}건</b> · ${WARN}일 안에 만료되는 재고 <b>${L.length-ex}건</b>. 폐기 처리한 재고는 나오지 않습니다.</div>
- <div style="max-height:55vh;overflow:auto;border:1px solid var(--ln);border-radius:8px"><table><tr><th>상태</th><th>물품명</th><th class="r">수량</th><th>만기날짜</th><th>보관장소</th></tr>${L.length?L.map(l=>`<tr><td>${stTag(l)}</td><td><b>${dn(item(l.itemId))}</b></td><td class="r"><b>${l.qty}</b></td><td style="white-space:nowrap">${esc(l.exp)}</td><td>${esc(placeOf(l))}</td></tr>`).join(''):'<tr><td colspan="5" class="mu">만료됐거나 임박한 재고가 없습니다.</td></tr>'}</table></div>
+ <div class="mu" style="margin-bottom:10px">만료됐지만 아직 폐기하지 않은 재고 <b style="color:var(--er)">${ex}건</b> · ${WARN}일 안에 만료되는 재고 <b>${L.length-ex}건</b>. 폐기 처리한 재고는 나오지 않습니다. 품목을 누르면 그 품목으로 이동합니다.</div>
+ <div style="max-height:55vh;overflow:auto;border:1px solid var(--ln);border-radius:8px"><table><tr><th>상태</th><th>물품명</th><th class="r">수량</th><th>만기날짜</th><th>보관장소</th></tr>${L.length?L.map(l=>`<tr style="cursor:pointer" title="누르면 이 품목으로 이동" onclick="goItem('${l.itemId}')"><td>${stTag(l)}</td><td><b>${dn(item(l.itemId))}</b> ›</td><td class="r"><b>${l.qty}</b></td><td style="white-space:nowrap">${esc(l.exp)}</td><td>${esc(placeOf(l))}</td></tr>`).join(''):'<tr><td colspan="5" class="mu">만료됐거나 임박한 재고가 없습니다.</td></tr>'}</table></div>
  <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" style="flex:1" onclick="mClose()">확인</button><button class="btn s" onclick="snoozeAl()">오늘 하루 보지 않기</button></div>`,true)}
 function snoozeAl(){try{localStorage.setItem('emsPcAlertSnooze',ymd(new Date()))}catch(e){}mClose()}
 function autoAlert(){
