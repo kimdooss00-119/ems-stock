@@ -70,7 +70,7 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 <div id="lm" class="mu" style="color:var(--er);min-height:20px;margin:8px 0"></div><button class="btn" style="width:100%" onclick="doLogin()">로그인</button></div></div>
 <div class="wrap">
 <header><h1>🚑 <span id="cn">센터</span> 재고 현황</h1><span id="cs" class="mu"></span><span class="sp"></span>
-<label style="margin:0;display:flex;gap:6px;align-items:center">담당자 <input id="u" placeholder="이름 (수정·삭제 시 기록)" style="width:150px"></label><span id="th"></span><button class="btn s" onclick="doLogout()">로그아웃</button></header>
+<label style="margin:0;display:flex;gap:6px;align-items:center">담당자 <input id="u" placeholder="이름 (수정·삭제 시 기록)" style="width:150px"></label><button id="alb" class="btn s" style="display:none;color:var(--er);border-color:var(--er)" onclick="showAlert()"></button><span id="th"></span><button class="btn s" onclick="doLogout()">로그아웃</button></header>
 <div class="kpi" id="kpi"></div>
 <div class="tabs"><button class="btn s" id="tb_dash" onclick="setTab('dash')">현황</button><button class="btn s" id="tb_led" onclick="setTab('led')">관리대장</button><button class="btn s" id="tb_hist" onclick="setTab('hist')">입출고 이력</button></div>
 <div id="sb"></div>
@@ -170,6 +170,7 @@ const stOf=l=>!l.exp?'pn':dleft(l.exp)<0?'exp':dleft(l.exp)<=WARN?'soon':'ok';
 const itSt=it=>{const s=new Set(LV.filter(l=>l.itemId===it.id&&l.qty>0).map(stOf));return s};
 function stats(){const r={items:IV.length,qty:0,exp:0,soon:0,pn:0};LV.forEach(l=>{if(l.qty<=0)return;r.qty+=l.qty;const s=stOf(l);if(s!=='ok')r[s]+=1});return r}
 function drawKpi(){const r=stats(),b=(k,n,t,c)=>`<button class="${c||''} ${st===k&&k?'on':''}" onclick="kpi('${k}')"><b>${n}</b><span>${t}</span></button>`;
+ const aN=alertList().length,ab=$('#alb');if(ab){ab.style.display=aN?'':'none';ab.textContent='⚠ 만기 알림 '+aN}
  $('#kpi').innerHTML=b('',r.items,'관리 품목')+b('all',r.qty,'총 재고 수량')+b('soon',r.soon,WARN+'일 내 임박 (입고분)',r.soon?'warn':'')+b('exp',r.exp,'만료 (입고분)',r.exp?'bad':'')+b('pn',r.pn,'유효기간 미입력',r.pn?'warn':'')}
 /* 카드 클릭 → 해당 상태 품목으로 이동 */
 function kpi(k){
@@ -232,6 +233,20 @@ function drawAll(){applyScope();drawScope();drawKpi();drawSc();drawCal();drawTb(
 /* ---------- 수정 창 ---------- */
 function mOpen(h,w){md=1;$('#mb').className='box'+(w?' wide':'');$('#mb').innerHTML=h;$('#md').style.display='flex'}
 function mClose(){md=null;hub='';$('#md').style.display='none';sched()}
+/* ---------- 만기 알림 팝업: 만료됐지만 폐기 안 한 재고 + 임박 재고 (폐기해서 수량이 0이 되면 빠짐) ---------- */
+const alertList=()=>S.lots.filter(l=>l.qty>0&&l.exp&&dleft(l.exp)<=WARN).sort((a,b)=>a.exp<b.exp?-1:a.exp>b.exp?1:0);
+let AUTO_AL=false;
+function showAlert(){
+ const L=alertList(),ex=L.filter(l=>dleft(l.exp)<0).length;
+ mOpen(`<h2 style="margin:0 0 4px;font-size:18px">만기 알림</h2>
+ <div class="mu" style="margin-bottom:10px">만료됐지만 아직 폐기하지 않은 재고 <b style="color:var(--er)">${ex}건</b> · ${WARN}일 안에 만료되는 재고 <b>${L.length-ex}건</b>. 폐기 처리한 재고는 나오지 않습니다.</div>
+ <div style="max-height:55vh;overflow:auto;border:1px solid var(--ln);border-radius:8px"><table><tr><th>상태</th><th>물품명</th><th class="r">수량</th><th>만기날짜</th><th>보관장소</th></tr>${L.length?L.map(l=>`<tr><td>${stTag(l)}</td><td><b>${dn(item(l.itemId))}</b></td><td class="r"><b>${l.qty}</b></td><td style="white-space:nowrap">${esc(l.exp)}</td><td>${esc(placeOf(l))}</td></tr>`).join(''):'<tr><td colspan="5" class="mu">만료됐거나 임박한 재고가 없습니다.</td></tr>'}</table></div>
+ <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" style="flex:1" onclick="mClose()">확인</button><button class="btn s" onclick="snoozeAl()">오늘 하루 보지 않기</button></div>`,true)}
+function snoozeAl(){try{localStorage.setItem('emsPcAlertSnooze',ymd(new Date()))}catch(e){}mClose()}
+function autoAlert(){
+ if(AUTO_AL||md||!CLOUD||!S.lots.length||!S.items.length)return;AUTO_AL=true;
+ let z='';try{z=localStorage.getItem('emsPcAlertSnooze')||''}catch(e){}
+ if(z!==ymd(new Date())&&alertList().length)showAlert()}
 function mLot(id){
  const l=S.lots.find(x=>x.id===id);if(!l)return;const pe=!l.exp,lock=l.auto&&!pe;
  mOpen(`<h2 style="margin:0 0 4px;font-size:16px">${dn(item(l.itemId))} ${pe?'유효기간 입력':'재고 수정'}</h2>${pe?'<div class="mu">자동 입고된 수량입니다. 받은 물품의 유효기간을 입력하세요. 유효기간이 여러 개면 해당 수량만 적고 나머지는 미입력으로 남깁니다.</div>':''}
@@ -487,7 +502,7 @@ function saveOutLot(id){
  save();mClose();drawAll()}
 
 /* ---------- 클라우드 연결 (휴대폰 앱과 같은 데이터) ---------- */
-const sched=()=>{clearTimeout(rtm);rtm=setTimeout(()=>{if(md)return;const a=document.activeElement;if(a&&a.matches&&a.matches('#lt input,#lt textarea'))return;drawAll();csBox()},150)};
+const sched=()=>{clearTimeout(rtm);rtm=setTimeout(()=>{if(md)return;const a=document.activeElement;if(a&&a.matches&&a.matches('#lt input,#lt textarea'))return;drawAll();csBox();autoAlert()},150)};
 function rebuild(){
  const mine=new Set(S.allocs.map(a=>a.itemId).concat(S.lots.map(l=>l.itemId)));
  S.items=RI.filter(i=>mine.has(i.id)||i.createdBy===CID).map(r=>Object.assign({},r,{unit:r.unit||'개'}));sched()}
