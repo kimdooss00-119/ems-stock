@@ -152,6 +152,17 @@ function csBox(){const e=$('#cs');if(!e)return;
 let vf='',vs='',curCats=[];
 const U={rows:null,h:0,map:{name:0,spec:-1,total:-1},cm:{},name:'',excl:false,H:null,aiNote:'',busy:'',wb:null,sheet:'',sheets:{},order:[],sel:{}};
 const hdr=()=>U.H||((U.rows||[])[U.h]||[]).map(x=>String(x).trim());
+const pad2=n=>String(n).padStart(2,'0');
+function dstr(s){const m=String(s).match(/(\d{2,4})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);if(!m)return '';let y=+m[1];if(y<100)y+=2000;const mo=+m[2],d=+m[3];if(y<2000||y>2100||mo<1||mo>12||d<1||d>31)return '';return y+'-'+pad2(mo)+'-'+pad2(d)}
+function pdate(v){if(v===''||v==null)return '';if(v instanceof Date)return isNaN(v)?'':v.getFullYear()+'-'+pad2(v.getMonth()+1)+'-'+pad2(v.getDate());
+ if(typeof v==='number'){if(v>20000&&v<80000){const d=new Date(Math.round((v-25569)*864e5));return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())}return ''}return dstr(v)}
+const PAT=/\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}일?\s*[\(\[（]\s*[\d,]+\s*[\)\]）]|미입력\s*[\(（]\s*[\d,]+\s*[\)）]/;
+// 센터 칸 한 개 → [{exp,q}] : 숫자만 있으면 수량, "27.5.2(50)" 처럼 쓰면 유효기간별 수량 (여러 줄 가능)
+function cellLots(v){if(typeof v==='number')return v>0?[{exp:'',q:v}]:[];const s=String(v==null?'':v).trim();if(!s)return [];
+ if(/^-?[\d,]+(\.\d+)?$/.test(s))return [{exp:'',q:num(s)}];
+ const re=/(\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}일?)\s*[\(\[（]\s*([\d,]+)\s*[\)\]）]|미입력\s*[\(（]\s*([\d,]+)\s*[\)）]/g,out=[];let m;
+ while((m=re.exec(s)))out.push(m[1]?{exp:dstr(m[1]),q:num(m[2])}:{exp:'',q:num(m[3])});
+ return out.length?out:[{exp:'',q:num(s)}]}
 const num=v=>{if(typeof v==='number')return v;const m=String(v==null?'':v).replace(/,/g,'').match(/-?\d+(\.\d+)?/);return m?Number(m[0]):0};
 let gUsed='';
 const nameOf=(a,id)=>(S[a].find(x=>x.id===id)||{name:'?'}).name;
@@ -285,7 +296,7 @@ function upload(){
  <p class="mu">파일 안에 시트가 여러 개면(예: 소모품, 의약품) 시트마다 따로 분석해서 탭으로 보여 드리고, 등록할 시트를 고를 수 있어요. AI 설정을 켜 두면 서식이 제각각이어도 AI가 구조를 판단하고, 꺼 두면 열 이름 규칙으로 찾습니다.</p><button class="btn s" onclick="tpl()">양식 예시 내려받기</button>`;
  const H=hdr(),m=U.map,P=parsed(),multi=U.order.length>1,nsel=U.order.filter(n=>U.sel[n]).length;
  const opt=(sel,none)=>(none?`<option value="-1">(없음)</option>`:'')+H.map((x,i)=>x?`<option value="${i}" ${i===sel?'selected':''}>${esc(x)}</option>`:'').join('');
- const bad=P.filter(x=>x.warn).length,fixed=[m.name,m.spec,m.total];
+ const bad=P.filter(x=>x.warn).length,fixed=[m.name,m.spec,m.total,m.exp];
  const dc=Object.keys(U.cm).map(Number).filter(i=>U.cm[i]!=='__skip'&&!fixed.includes(i));
  const cmOpts=i=>`<option value="__skip" ${U.cm[i]==='__skip'?'selected':''}>(사용 안 함)</option><option value="__new" ${U.cm[i]==='__new'?'selected':''}>새 센터로 등록: ${esc(H[i])}</option>`+S.centers.map(c=>`<option value="${c.id}" ${U.cm[i]===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
  const tabs=multi?`<div class="row" style="gap:6px">${U.order.map((n,i)=>`<button class="btn s ${n===U.sheet?'on':''}" onclick="pickSheet(${i})">${U.sel[n]?'☑':'☐'} ${esc(n)} (${n===U.sheet?P.length:cnt(n)}줄)</button>`).join('')}</div>`:'';
@@ -295,6 +306,7 @@ function upload(){
  <div class="row"><button class="btn s" onclick="reSheet()">이 시트 다시 분석</button><button class="btn s" onclick="guess();U.aiNote='';render()">규칙 방식으로 다시 찾기</button><span class="mu">다른 파일을 끌어다 놓으면 새로 분석합니다.</span></div>
  <details class="box" ${(gcfg().on&&gcfg().key)?'':'open'}><summary class="mu">열이 잘못 읽혔다면 직접 고치기 (보통은 필요 없어요)</summary><div class="g2"><div><label class="f">품명 열</label><select onchange="U.map.name=+this.value;render()">${opt(m.name)}</select></div>
  <div><label class="f">규격 열</label><select onchange="U.map.spec=+this.value;render()">${opt(m.spec,1)}</select></div>
+ <div><label class="f">유효기간 열 (있으면 자동 입력)</label><select onchange="U.map.exp=+this.value;render()">${opt(m.exp==null?-1:m.exp,1)}</select></div>
  <div><label class="f">총수량 열 (검증용)</label><select onchange="U.map.total=+this.value;render()">${opt(m.total,1)}</select></div>
  <div><label class="f">머리글 줄 번호</label><input type="number" min="1" value="${U.h+1}" onchange="U.h=Math.max(0,+this.value-1);guess(1);render()"></div></div>
  <label class="f" style="margin-top:14px">센터(부서) 열 — 각 열이 어느 센터인지 고르세요</label>
@@ -303,8 +315,9 @@ function upload(){
  <div class="row" style="margin-top:12px"><b>미리보기${multi?' · '+esc(U.sheet):''}</b><span class="mu">${P.length}개 품목 줄</span>${bad?`<span class="tag t-wn">총수량 불일치 ${bad}줄</span>`:'<span class="tag t-ok">경고 없음</span>'}
  <label><input type="checkbox" ${U.excl?'checked':''} onchange="U.excl=this.checked;render()"> 경고 줄 제외</label></div>
  <div class="wrap" style="max-height:65vh"><table><tr><th>줄</th><th>품명</th><th>규격</th><th class="c">총수량</th>${dc.map(i=>`<th class="c">${esc(U.cm[i]==='__new'?H[i]:nameOf('centers',U.cm[i]))}</th>`).join('')}<th>상태</th></tr>
- ${P.map(x=>`<tr><td>${x.ln}</td><td>${esc(x.n)}</td><td>${esc(x.sp)}</td><td class="c">${x.tot==null||isNaN(x.tot)?'-':x.tot}</td>${dc.map(i=>`<td class="c">${(x.d.find(y=>y.c===i)||{q:0}).q||'-'}</td>`).join('')}<td>${x.warn?`<span class="tag t-wn">합계 ${x.sum}≠${x.tot}</span>`:'<span class="tag t-ok">정상</span>'}</td></tr>`).join('')}</table></div>
+ ${P.map(x=>`<tr><td>${x.ln}</td><td>${esc(x.n)}</td><td>${esc(x.sp)}</td><td class="c">${x.tot==null||isNaN(x.tot)?'-':x.tot}</td>${dc.map(i=>{const y=x.d.find(z=>z.c===i);if(!y||!y.q)return '<td class="c">-</td>';return `<td class="c">${y.ls.some(l=>l.exp)?y.ls.map(l=>`<div class="mu" style="white-space:nowrap">${l.exp?esc(l.exp.slice(2).replace(/-0?/g,'.')):'미입력'}(${l.q})</div>`).join('')+`<b>${y.q}</b>`:y.q}</td>`}).join('')}<td>${x.warn?`<span class="tag t-wn">합계 ${x.sum}≠${x.tot}</span>`:'<span class="tag t-ok">정상</span>'}</td></tr>`).join('')}</table></div>
  <div class="row" style="margin-top:12px"><button class="btn" onclick="applyUp()">배정 등록${multi?` (선택한 시트 ${nsel}개)`:''}</button><button class="btn s" onclick="resetU();render()">취소</button></div>
+ <p class="mu">유효기간이 있는 칸은 입고와 동시에 센터 휴대폰·PC에 유효기간까지 입력됩니다. 유효기간은 <b>유효기간 열</b>(줄마다 하나) 또는 센터 칸 안에 <b>27.5.2(50)</b>처럼 날짜(수량)로 적으면 읽습니다. 센터마다 다르거나 한 칸에 여러 개여도 됩니다(줄바꿈으로 구분). 비어 있으면 센터에서 입력합니다.</p>
  <p class="mu">같은 품명·규격(·분류)이 이미 있으면 기존 품목에 배정을 추가합니다. 올릴 때마다 별도 배정으로 쌓이며 덮어쓰지 않습니다.</p>`;
 }
 const resetU=()=>{U.inDate='';U.rows=null;U.sheets={};U.order=[];U.sel={};U.sheet='';U.busy=''};
@@ -352,7 +365,8 @@ const APROMPT=`아래는 소방서 구급 소모품 "배정 목록" 엑셀의 �
 - name_col: 품명이 있는 열 문자
 - spec_col: 규격이 있는 열 문자(없으면 null)
 - total_col: 총수량(합계) 열 문자(없으면 null)
-- center_cols: 센터(부서)별로 배부할 수량이 들어 있는 열 목록 [{"col":"열 문자","center":"센터 또는 부서 이름"}]. 총수량·합계·비고 열은 제외
+- exp_col: 유효기간(사용기한) 열 문자(없으면 null)
+- center_cols: 센터(부서)별로 배부할 수량이 들어 있는 열 목록 [{"col":"열 문자","center":"센터 또는 부서 이름"}]. 총수량·합계·유효기간·비고 열은 제외. 센터 칸에 '27.5.2(50)'처럼 유효기간(수량)이 글로 적혀 있어도 그 열은 center_cols에 포함
 - notes: 이상한 점이나 확인이 필요한 점(한 문장, 없으면 null)
 추측하지 말고 보이는 내용만 근거로 하세요. 품명과 규격이 한 칸에 같이 있으면 spec_col은 null로 하고 notes에 적으세요.`;
 async function aiGuess(){
@@ -360,7 +374,7 @@ async function aiGuess(){
  R.forEach((r,k)=>L.push((k+1)+'\t'+Array.from({length:cols},(_,i)=>String(r[i]==null?'':r[i]).replace(/[\t\r\n]+/g,' ').slice(0,25)).join('\t')));
  const d=JSON.parse((await gcall(APROMPT+'\n\n'+L.join('\n'))).replace(/```json|```/g,'').trim());
  const ci=s=>s&&/^[A-Za-z]{1,2}$/.test(String(s).trim())?XLSX.utils.decode_col(String(s).trim().toUpperCase()):-1;
- const m={name:ci(d.name_col),spec:ci(d.spec_col),total:ci(d.total_col)},cc=(Array.isArray(d.center_cols)?d.center_cols:[]).filter(x=>x&&ci(x.col)>=0);
+ const m={name:ci(d.name_col),spec:ci(d.spec_col),total:ci(d.total_col),exp:ci(d.exp_col)},cc=(Array.isArray(d.center_cols)?d.center_cols:[]).filter(x=>x&&ci(x.col)>=0);
  if(m.name<0||!cc.length)throw new Error('구조를 판단하지 못했습니다');
  const st=Math.max(1,Math.round(+d.data_start_row)||2);U.map=m;U.h=st-2;
  const nc=Math.max(cols,...U.rows.map(r=>r.length)),hr=[U.h-1,U.h].filter(i=>i>=0);
@@ -401,36 +415,36 @@ function guess(keepH){
  const R=U.rows;let h=U.h;U.H=null;
  if(!keepH){h=0;for(let i=0;i<Math.min(R.length,15);i++)if(R[i].filter(c=>String(c).trim()!=='').length>=3){h=i;break}}
  U.h=h;const H=(R[h]||[]).map(c=>String(c).replace(/\s+/g,'')),f=re=>H.findIndex(x=>re.test(x));
- const m={name:Math.max(0,f(/품명|품목|명칭|물품|물자/)),spec:f(/규격|사양|모델/),total:f(/총수량|총량|합계|총계|^계$|^총$/)};U.map=m;U.cm={};
- H.forEach((x,i)=>{if(!x)return;const hn=x,isD=i!==m.name&&i!==m.spec&&i!==m.total&&R.slice(h+1).some(r=>r[i]!==''&&!isNaN(Number(r[i])));
+ const m={name:Math.max(0,f(/품명|품목|명칭|물품|물자/)),spec:f(/규격|사양|모델/),total:f(/총수량|총량|합계|총계|^계$|^총$/),exp:f(/유효|사용기한|만료|^exp/i)};U.map=m;U.cm={};
+ H.forEach((x,i)=>{if(!x)return;const hn=x,isD=i!==m.name&&i!==m.spec&&i!==m.total&&i!==m.exp&&R.slice(h+1).some(r=>(r[i]!==''&&!isNaN(Number(r[i])))||PAT.test(String(r[i])));
   const c=isD&&(S.centers.find(c=>ck(c.name)&&ck(c.name)===ck(hn))||S.centers.find(c=>ck(c.name)&&ck(hn)&&(ck(hn).includes(ck(c.name))||ck(c.name).includes(ck(hn)))));
   U.cm[i]=!isD?'__skip':c?c.id:'__new'});
 }
 function parsed(){
  const R=U.rows,m=U.map,out=[];let last='';
- const dc=Object.keys(U.cm).map(Number).filter(i=>U.cm[i]!=='__skip'&&![m.name,m.spec,m.total].includes(i));
+ const dc=Object.keys(U.cm).map(Number).filter(i=>U.cm[i]!=='__skip'&&![m.name,m.spec,m.total,m.exp].includes(i));
  for(let i=U.h+1;i<R.length;i++){const r=R[i];let n=String(r[m.name]==null?'':r[m.name]).trim();
   const sp=m.spec>=0?String(r[m.spec]==null?'':r[m.spec]).trim():'';
   if(!n&&sp)n=last;if(n)last=n;
   if(!n||/^(소계|합계|총계|계)$/.test(n.replace(/\s+/g,'')))continue;
-  const d=dc.map(c=>({c,q:num(r[c])})),sum=d.reduce((s,x)=>s+x.q,0),tot=m.total>=0&&r[m.total]!==''?num(r[m.total]):null;
+  const xp=m.exp>=0?pdate(r[m.exp]):'',d=dc.map(c=>{const ls=cellLots(r[c]).filter(l=>l.q>0).map(l=>({exp:l.exp||xp,q:l.q}));return {c,q:ls.reduce((a,l)=>a+l.q,0),ls}}),sum=d.reduce((s,x)=>s+x.q,0),tot=m.total>=0&&r[m.total]!==''?num(r[m.total]):null;
   out.push({n,sp,d,sum,tot,warn:tot!==null&&!isNaN(tot)&&tot!==sum,ln:i+1})}
  return out;
 }
 // 배정이 등록되면 센터 재고에 자동 입고 (유효기간은 센터에서 입력)
 const autoLot=(a,date)=>({id:uid(),itemId:a.itemId,centerId:a.centerId,exp:'',rec:a.qty,qty:a.qty,date:date||ymd(new Date()),allocId:a.id,batch:a.batch,auto:true});
-const untouched=l=>l&&l.auto&&!l.exp&&l.qty===l.rec;
+const untouched=l=>l&&l.auto&&l.qty===l.rec&&(!l.exp||l.xe===l.exp);
 function regSheet(label,cat,file,up){
  const P=parsed().filter(x=>!(U.excl&&x.warn));if(!P.length)return null;
  const cid={},H=hdr();
  for(const c of Object.keys(U.cm).map(Number)){const v=U.cm[c];if(v==='__skip')continue;
   if(v==='__new'){const nm=String(H[c]).trim();let e=S.centers.find(x=>ck(nm)&&ck(x.name)===ck(nm))||S.centers.find(x=>norm(x.name)===norm(nm));if(!e){e={id:uid(),name:nm};S.centers.push(e)}cid[c]=e.id}else cid[c]=v}
  const b={id:uid(),label,date:ymd(new Date()),inDate:U.inDate||ymd(new Date()),file,up,sheet:cat||''};S.batches.push(b);
- let ni=0,ei=0,na=0;
+ let ni=0,ei=0,na=0,ne=0;
  P.forEach(x=>{let it=S.items.find(i=>norm(i.name)===norm(x.n)&&norm(i.spec)===norm(x.sp));
   if(it){ei++;if(!it.cat&&cat)it.cat=cat}else{it={id:uid(),name:x.n,spec:x.sp,cat:cat||''};S.items.push(it);ni++}
-  x.d.forEach(y=>{if(cid[y.c]&&y.q>0){const a={id:uid(),batch:b.id,itemId:it.id,centerId:cid[y.c],qty:y.q};S.allocs.push(a);S.lots.push(autoLot(a,b.inDate));na++}})});
- return {ni,ei,na};
+  x.d.forEach(y=>{if(cid[y.c]&&y.q>0){const a={id:uid(),batch:b.id,itemId:it.id,centerId:cid[y.c],qty:y.q};S.allocs.push(a);(y.ls&&y.ls.length?y.ls:[{exp:'',q:y.q}]).forEach(l=>{const lot=autoLot(Object.assign({},a,{qty:l.q}),b.inDate);if(l.exp){lot.exp=l.exp;lot.xe=l.exp;ne++}S.lots.push(lot)});na++}})});
+ return {ni,ei,na,ne};
 }
 function applyUp(){
  snap();
@@ -439,9 +453,9 @@ function applyUp(){
  picked.forEach(n=>{loadSnap(n);const r=regSheet(multi?base+'_'+n:base,multi?n:'',base,up);if(r)res.push(Object.assign({n},r))});
  if(!res.length){loadSnap(keep);return alert('등록할 줄이 없습니다.')}
  save();resetU();vf=up;vs='';
- note='“'+base+'” 등록 완료: '+res.map(r=>(multi?r.n+' — ':'')+'신규 품목 '+r.ni+'개, 기존 품목 '+r.ei+'개, 배정 '+r.na+'건').join(' / ');pg='dash';render();
+ note='“'+base+'” 등록 완료: '+res.map(r=>(multi?r.n+' — ':'')+'신규 품목 '+r.ni+'개, 기존 품목 '+r.ei+'개, 배정 '+r.na+'건'+(r.ne?' (유효기간 함께 입력 '+r.ne+'건)':'')).join(' / ');pg='dash';render();
 }
-function tpl(){const ws=XLSX.utils.aoa_to_sheet([['품명','규격','총수량','중앙센터','동부센터','서부센터'],['멸균 거즈','10x10cm',300,100,120,80],['탄력 붕대','7.5cm',150,50,50,50]]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'배정');XLSX.writeFile(wb,'배정양식예시.xlsx')}
+function tpl(){const ws=XLSX.utils.aoa_to_sheet([['품명','규격','총수량','유효기간','중앙센터','동부센터','서부센터'],['멸균 거즈','10x10cm',300,'2027-05-02',100,120,80],['탄력 붕대','7.5cm',150,'','27.5.2(30)\n27.8.1(20)',50,50]]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'배정');XLSX.writeFile(wb,'배정양식예시.xlsx')}
 function exportX(){
  buildAB();const s=scope(),ids=s.ids,tot=!ids,cs=S.centers,fl=s.fl;
  const its=S.items.filter(i=>tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch))).filter(i=>!vs||itemCats(i,ids).includes(vs));
@@ -553,7 +567,7 @@ function saveItem(){
 function saveAlloc(id){
  const a=S.allocs.find(x=>x.id===id),n=intV('#aq_'+id);if(!a)return;
  if(n===null)return alert('수량은 0 이상의 정수로 입력하세요.');
- a.qty=n;const al=S.lots.find(l=>l.allocId===id);if(untouched(al)){al.qty=n;al.rec=n}save();note='배정 수량을 저장했습니다.';render();
+ a.qty=n;const als=S.lots.filter(l=>l.allocId===id);let multi=false;if(als.length===1&&untouched(als[0])){als[0].qty=n;als[0].rec=n}else if(als.length>1)multi=true;save();note=multi?'배정 수량을 저장했습니다. 유효기간이 여러 개로 나뉜 입고분은 센터 재고에 자동 반영되지 않으니 센터에서 수정하세요.':'배정 수량을 저장했습니다.';render();
 }
 function delAlloc(id){if(!confirm('이 배정을 삭제할까요?'))return;S.allocs=S.allocs.filter(a=>a.id!==id);S.lots=S.lots.filter(l=>!(l.allocId===id&&untouched(l)));save();note='배정을 삭제했습니다.';render()}
 function addAlloc(){
