@@ -189,7 +189,7 @@ function files(){
 }
 function scope(){const fl=files(),f=fl.find(x=>x.key===vf);if(vf&&!f)vf='';return {fl,f,ids:f?new Set(f.ids):null}}
 // 로트가 어느 파일(배정 묶음)에서 왔는지: 자동 입고 로트는 batch 또는 allocId로 연결
-let AB=new Map(),SPLIT=true;
+let AB=new Map(),SPLIT=true,SHE=false;
 let BS=new Map();
 const buildAB=()=>{AB=new Map(S.allocs.map(a=>[a.id,a.batch]));BS=new Map(S.batches.map(b=>[b.id,b.sheet||'']))};
 const itemCats=(i,ids)=>{const s=new Set();S.allocs.forEach(a=>{if(a.itemId===i.id&&(!ids||ids.has(a.batch)))s.add(BS.get(a.batch)||i.cat||'')});if(!s.size&&!ids)s.add(i.cat||'');return [...s].map(c=>c||'__none')};
@@ -271,6 +271,7 @@ function dash(){
  const base=inScope.filter(i=>!vs||itemCats(i,ids).includes(vs));
  let A=0,R=0;base.forEach(i=>{const t=sc(i.id,fc,ids);A+=t.a;R+=t.r});
  const al=tot?S.lots.filter(l=>l.exp&&l.qty>0&&dleft(l.exp)<=WARN&&(!fc||l.centerId===fc)&&base.some(i=>i.id===l.itemId)):[],ex=al.filter(l=>dleft(l.exp)<0).length;
+ const nE=base.filter(i=>{const t=sc(i.id,'',ids);return !(t.a||t.r||t.s)}).length;
  const nC=fc?1:tot?S.centers.length:new Set(S.allocs.filter(a=>ids.has(a.batch)).map(a=>a.centerId)).size;
  const cards=tot?`<div class="cards"><div><b>${nC}</b><span>안전센터</span></div><div><b>${base.length}</b><span>관리 품목</span></div><div><b>${A?Math.round(R/A*100):0}%</b><span>배정 대비 수령 (${R}/${A})</span></div><div class="ck ${sf==='warn'?'on':''}" onclick="setSF('warn')" title="눌러서 해당 품목만 보기"><b>${al.length-ex}</b><span>${WARN}일 내 임박</span></div><div class="ck ${sf==='exp'?'on':''}" onclick="setSF('exp')" title="눌러서 해당 품목만 보기"><b style="color:var(--er)">${ex}</b><span>만료 재고</span></div><div class="ck ${sf==='none'?'on':''}" onclick="setSF('none')" title="눌러서 해당 품목만 보기"><b>${S.lots.filter(l=>!l.exp&&l.qty>0&&(!fc||l.centerId===fc)&&base.some(i=>i.id===l.itemId)).length}</b><span>유효기간 미입력 재고</span></div></div>`
   :`<div class="cards"><div><b>${nC}</b><span>배정받은 센터</span></div><div><b>${base.length}</b><span>품목</span></div><div><b>${A}</b><span>배정 수량 합계</span></div><div><b>${R}</b><span>입고 수량 합계</span></div></div>`;
@@ -280,6 +281,7 @@ function dash(){
  return `${note?`<div class="msg">${esc(note)}</div>`:''}<h2>센터별 현황</h2>${fch}${sch}${finfo}${cards}
  ${sf?`<div class="row"><span class="tag t-wn">보기: ${SFN[sf]} 품목만</span><button class="btn s" onclick="setSF('')">전체 보기</button></div>`:''}
  <div class="row"><input id="sq" placeholder="품목·규격 검색" value="${esc(q)}" oninput="q=this.value;drawTb()"><select onchange="fc=this.value;render()"><option value="">모든 센터</option>${S.centers.map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+ ${nE?`<label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" style="min-height:0" ${SHE?'checked':''} onchange="SHE=this.checked;render()">재고 없는 품목 보기 (${nE})</label>`:''}
  ${tot&&fl.length?`<label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" style="min-height:0" ${SPLIT?'checked':''} onchange="SPLIT=this.checked;render()">파일별로 나눠 보기</label>`:''}
  <button class="btn s" onclick="exportX()">엑셀로 내려받기</button><button class="btn s" onclick="CW={};saveCW();render()" title="마우스로 조절한 열 너비를 처음 상태로">열 너비 초기화</button>${S.items.length?'':'<button class="btn" onclick="demo()">샘플 데이터 넣기</button>'}
  ${S.items.length||S.centers.length?'<button class="btn s" onclick="resetData(false)" style="margin-left:auto">현황 초기화</button><button class="btn s" onclick="resetData(true)">전체 초기화 (센터 포함)</button>':''}</div>
@@ -292,7 +294,7 @@ function tbHtml(){
  const {fl,f,ids}=scope(),tot=!ids;
  const inScope=S.items.filter(i=>tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch)));
  const base=inScope.filter(i=>!vs||itemCats(i,ids).includes(vs)),its=base.filter(i=>norm(i.name+i.spec).includes(norm(q))),cs=S.centers.filter(c=>!fc||c.id===fc),showCat=S.batches.some(b=>b.sheet)||S.items.some(i=>i.cat);
- const rows=buildRows(its,fl,ids,tot,SPLIT,f).filter(r=>!fc||(t=>t.a||t.r||t.s)(sc(r.i.id,fc,r.ids))).filter(r=>!sf||lotsOf(r.i.id,fc,r.ids).some(l=>lotKind(l)===sf)),fcol=fl.length>0;
+ const rows=buildRows(its,fl,ids,tot,SPLIT,f).filter(r=>!fc||(t=>t.a||t.r||t.s)(sc(r.i.id,fc,r.ids))).filter(r=>SHE||(t=>t.a||t.r||t.s)(sc(r.i.id,'',r.ids))).filter(r=>!sf||lotsOf(r.i.id,fc,r.ids).some(l=>lotKind(l)===sf)),fcol=fl.length>0;
  const w1=Math.max(8,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.name)))*.7)),w2=Math.max(5,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.spec)))*.5));
  const fname=r=>r.f?esc(shortN(r.f.name,16)):r.un?'직접 입력':'전체 합산';
  const rz=k=>`<i class="rzh" title="끌어서 너비 조절 · 더블클릭하면 처음 너비" onmousedown="rzStart(event,'${k}')" ondblclick="rzReset('${k}')"></i>`;
