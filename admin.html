@@ -281,7 +281,7 @@ function dash(){
  return `${note?`<div class="msg">${esc(note)}</div>`:''}<h2>센터별 현황</h2>${fch}${sch}${finfo}${cards}
  ${sf?`<div class="row"><span class="tag t-wn">보기: ${SFN[sf]} 품목만</span><button class="btn s" onclick="setSF('')">전체 보기</button></div>`:''}
  <div class="row"><input id="sq" placeholder="품목·규격 검색" value="${esc(q)}" oninput="q=this.value;drawTb()"><select onchange="fc=this.value;render()"><option value="">모든 센터</option>${S.centers.map(c=>`<option value="${c.id}" ${fc===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
- ${nE?`<label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" style="min-height:0" ${SHE?'checked':''} onchange="SHE=this.checked;render()">재고 없는 품목 보기 (${nE})</label>`:''}
+ ${nE||SHE?`<button class="btn s ${SHE?'on':''}" onclick="SHE=!SHE;render()">${SHE?'재고 있는 품목으로 돌아가기':'재고 없는 품목 보기 ('+nE+')'}</button>`:''}
  ${tot&&fl.length?`<label style="display:flex;gap:6px;align-items:center;color:var(--tx)"><input type="checkbox" style="min-height:0" ${SPLIT?'checked':''} onchange="SPLIT=this.checked;render()">파일별로 나눠 보기</label>`:''}
  <button class="btn s" onclick="exportX()">엑셀로 내려받기</button><button class="btn s" onclick="CW={};saveCW();render()" title="마우스로 조절한 열 너비를 처음 상태로">열 너비 초기화</button>${S.items.length?'':'<button class="btn" onclick="demo()">샘플 데이터 넣기</button>'}
  ${S.items.length||S.centers.length?'<button class="btn s" onclick="resetData(false)" style="margin-left:auto">현황 초기화</button><button class="btn s" onclick="resetData(true)">전체 초기화 (센터 포함)</button>':''}</div>
@@ -294,7 +294,7 @@ function tbHtml(){
  const {fl,f,ids}=scope(),tot=!ids;
  const inScope=S.items.filter(i=>tot||S.allocs.some(a=>a.itemId===i.id&&ids.has(a.batch)));
  const base=inScope.filter(i=>!vs||itemCats(i,ids).includes(vs)),its=base.filter(i=>norm(i.name+i.spec).includes(norm(q))),cs=S.centers.filter(c=>!fc||c.id===fc),showCat=S.batches.some(b=>b.sheet)||S.items.some(i=>i.cat);
- const rows=buildRows(its,fl,ids,tot,SPLIT,f).filter(r=>!fc||(t=>t.a||t.r||t.s)(sc(r.i.id,fc,r.ids))).filter(r=>SHE||(t=>t.a||t.r||t.s)(sc(r.i.id,'',r.ids))).filter(r=>!sf||lotsOf(r.i.id,fc,r.ids).some(l=>lotKind(l)===sf)),fcol=fl.length>0;
+ const rows=buildRows(its,fl,ids,tot,SPLIT,f).filter(r=>!fc||(t=>t.a||t.r||t.s)(sc(r.i.id,fc,r.ids))).filter(r=>SHE===!((t=>t.a||t.r||t.s)(sc(r.i.id,'',r.ids)))).filter(r=>!sf||lotsOf(r.i.id,fc,r.ids).some(l=>lotKind(l)===sf)),fcol=fl.length>0;
  const w1=Math.max(8,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.name)))*.7)),w2=Math.max(5,Math.ceil(Math.max(0,...S.items.map(i=>vis(i.spec)))*.5));
  const fname=r=>r.f?esc(shortN(r.f.name,16)):r.un?'직접 입력':'전체 합산';
  const rz=k=>`<i class="rzh" title="끌어서 너비 조절 · 더블클릭하면 처음 너비" onmousedown="rzStart(event,'${k}')" ondblclick="rzReset('${k}')"></i>`;
