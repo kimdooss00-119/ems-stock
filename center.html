@@ -76,7 +76,7 @@ tr.sub>td{background:var(--bg);padding:10px 14px}
 <div id="sb"></div>
 <div id="vd" class="grid">
  <div class="card"><div id="cal"></div><div id="cday"></div></div>
- <div class="card"><h2>품목별 재고 <span class="mu" id="cnt"></span></h2>
+ <div class="card"><h2>품목별 재고 <span class="mu" id="cnt"></span> <span id="clr"></span></h2>
   <div class="ctl"><input id="sq" type="search" placeholder="품목 검색 (예: 거즈, ㄱㅈ)" oninput="onSq(this.value)"><select id="sc" onchange="sc=this.value;drawTb()"></select><select id="ss" onchange="setSt(this.value)"><option value="">상태 전체</option><option value="exp">만료</option><option value="soon">임박</option><option value="pn">유효기간 미입력</option></select></div>
   <div class="scr" id="tb"></div></div>
 </div>
@@ -174,15 +174,15 @@ function drawKpi(){const r=stats(),b=(k,n,t,c)=>`<button class="${c||''} ${st===
  $('#kpi').innerHTML=b('',r.items,'관리 품목')+b('all',r.qty,'총 재고 수량')+b('soon',r.soon,WARN+'일 내 임박 (입고분)',r.soon?'warn':'')+b('exp',r.exp,'만료 (입고분)',r.exp?'bad':'')+b('pn',r.pn,'유효기간 미입력',r.pn?'warn':'')}
 /* 카드 클릭 → 해당 상태 품목으로 이동 */
 function kpi(k){
- if(k==='all'||k===''){st='';$('#ss').value='';sq='';$('#sq').value='';sc='';$('#sc').value='';tabTo('dash');drawAll();return}
+ if(k==='all'||k===''){st='';$('#ss').value='';sq='';$('#sq').value='';sc='';$('#sc').value='';sd='';open=new Set();hl='';tabTo('dash');drawAll();return}
  setSt(st===k?'':k);if(!st)return;tabTo('dash');
  sd='';open=new Set();hl='';drawCal();drawTb();
  const e=$('#tb');if(e&&e.scrollIntoView)e.scrollIntoView({block:'start',behavior:'smooth'})}
 function clrView(){st='';sd='';open=new Set();hl='';const s=$('#ss');if(s)s.value='';drawKpi();drawCal();drawTb()}
-const bnr=()=>{const T={soon:WARN+'일 내 임박',exp:'만료',pn:'유효기간 미입력'};const t=sd?sd+' 유효기간 도래':T[st];return t?`<div style="display:flex;gap:10px;align-items:center;padding:8px 4px 10px"><b>${t} 품목만 보는 중</b><button class="btn s" onclick="clrView()">전체 품목 보기</button></div>`:''};
+const bnr=()=>{const T={soon:WARN+'일 내 임박',exp:'만료',pn:'유효기간 미입력'};const t=sd?sd+' 유효기간 도래':T[st];return t?`<div style="display:flex;gap:10px;align-items:center;padding:8px 4px 10px"><b>${t} 품목만 보는 중입니다</b></div>`:''};
 /* 만기 알림 팝업에서 품목을 누르면 그 품목으로 이동(팝업은 닫힘) */
 function goItem(id){mClose();sq='';sc='';st='';sd='';vf='';vs='';['#sq','#sc','#ss'].forEach(x=>{const e=$(x);if(e)e.value=''});tabTo('dash');open=new Set([id]);hl=id;drawAll();setTimeout(()=>{const e=document.getElementById('it_'+id);if(e)e.scrollIntoView({block:'center',behavior:'smooth'})},60)}
-function setSt(v){st=v||'';const s=$('#ss');if(s)s.value=st==='all'?'':st;hl='';drawKpi();drawTb()}
+function setSt(v){st=v||'';const s=$('#ss');if(s)s.value=st==='all'?'':st;hl='';if(!st||st==='all'){sd='';open=new Set()}drawKpi();drawCal();drawTb()}
 function setTab(t){tabTo(t);if(t==='hist')drawHist();if(t==='led')drawLedger()}
 function tabTo(t){tab=t;['dash','led','hist'].forEach(k=>{const b=$('#tb_'+k);if(b)b.className='btn s'+(t===k?' on':'')});$('#vd').style.display=t==='dash'?'':'none';$('#vh').style.display=t==='hist'?'':'none';$('#vl').style.display=t==='led'?'':'none';$('#sb').style.display=t==='hist'?'none':''}
 function onSq(v){sq=v;hl='';drawTb()}
@@ -216,7 +216,7 @@ function drawSc(){const cats=[...new Set(IV.map(i=>i.cat).filter(Boolean))],e=$(
 function drawTb(){
  const mn=i=>Math.min(...LV.filter(l=>l.itemId===i.id&&l.qty>0&&l.exp).map(l=>dleft(l.exp)),1e9),byU=(st==='soon'||st==='exp');
  const L=vis().sort((a,b)=>(a.id===hl?-1:b.id===hl?1:0)||(byU?mn(a)-mn(b):0)||(a.name<b.name?-1:1)),B=bnr();
- $('#cnt').textContent=L.length+'개 품목';
+ $('#cnt').textContent=L.length+'개 품목';$('#clr').innerHTML=B?'<button class="btn" style="min-height:40px;padding:6px 18px;font-size:16px;vertical-align:middle" onclick="clrView()">전체 품목 보기</button>':'';
  if(!IV.length){$('#tb').innerHTML=B+'<div class="mu" style="padding:16px">등록된 품목이 없습니다. 관리자가 엑셀을 올리면 자동으로 나타납니다.</div>';return}
  if(!L.length){$('#tb').innerHTML=B+'<div class="mu" style="padding:16px">조건에 맞는 품목이 없습니다.</div>';return}
  $('#tb').innerHTML=B+`<table><tr><th>품목</th><th>규격</th><th>분류</th><th class="r">재고</th><th>상태</th><th>최근 출고</th></tr>${L.map(it=>{
